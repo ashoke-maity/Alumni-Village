@@ -1,6 +1,7 @@
 import { React, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
+import socket from "../../../socket/socket";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 import { getTokenData } from "../../../utils/helpers";
@@ -106,6 +107,80 @@ function PostCard({ post, job, hideInteractions }) {
       setUserId(tokenData.id);
     }
   }, []);
+
+  // WebSocket listeners for live updates to likes, comments, and saves
+  useEffect(() => {
+    if (!data || !data._id) return;
+
+    const handlePostInteraction = (payload) => {
+      if (String(payload.postId) === String(data._id)) {
+        if (payload.likes) {
+          setLikedUsers(payload.likes);
+          setLikeCount(payload.likes.length);
+          const isLiked = payload.likes.some(like => {
+            const likeId = typeof like === 'object' ? like._id : like;
+            return String(likeId) === String(userId);
+          });
+          setLiked(isLiked);
+        }
+        if (payload.comments) {
+          const formattedComments = (payload.comments || []).map((comment) => ({
+            _id: comment._id,
+            text: comment.text,
+            createdAt: comment.createdAt,
+            userId: {
+              _id: comment.userId?._id || comment.userId,
+              FirstName: comment.userId?.FirstName || "",
+              LastName: comment.userId?.LastName || "",
+              profileImage: comment.userId?.profileImage || "",
+            },
+            likes: comment.likes || [],
+            replies: (comment.replies || []).map((reply) => ({
+              _id: reply._id,
+              text: reply.text,
+              createdAt: reply.createdAt,
+              userId: {
+                _id: reply.userId?._id || reply.userId,
+                FirstName: reply.userId?.FirstName || "",
+                LastName: reply.userId?.LastName || "",
+                profileImage: reply.userId?.profileImage || "",
+              },
+              likes: reply.likes || [],
+            })),
+          }));
+          setComments(formattedComments);
+        }
+      }
+    };
+
+    const handlePostSaved = (payload) => {
+      if (String(payload.postId) === String(data._id)) {
+        setSavedCount(payload.savedCount);
+        if (String(payload.userId) === String(userId)) {
+          setSaved(true);
+        }
+      }
+    };
+
+    const handlePostUnsaved = (payload) => {
+      if (String(payload.postId) === String(data._id)) {
+        setSavedCount(payload.savedCount);
+        if (String(payload.userId) === String(userId)) {
+          setSaved(false);
+        }
+      }
+    };
+
+    socket.on("postInteraction", handlePostInteraction);
+    socket.on("postSaved", handlePostSaved);
+    socket.on("postUnsaved", handlePostUnsaved);
+
+    return () => {
+      socket.off("postInteraction", handlePostInteraction);
+      socket.off("postSaved", handlePostSaved);
+      socket.off("postUnsaved", handlePostUnsaved);
+    };
+  }, [data._id, userId]);
 
   // At the top of render, handle invalid data:
   if (!data || typeof data !== "object") return null;

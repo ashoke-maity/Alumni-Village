@@ -20,10 +20,11 @@ import {
   UserSearch,
 } from "lucide-react";
 import axios from "axios";
-import { io } from "socket.io-client";
+import socket from "../../../socket/socket";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import ErrorBoundary from "../../common/ErrorBoundary";
+import { getTokenData } from "../../../utils/helpers";
 
 function MainLayout({ loading }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,7 +34,6 @@ function MainLayout({ loading }) {
   const [lastName, setLastName] = useState("");
   const [showPostModal, setShowPostModal] = useState(false);
   const [postType, setPostType] = useState("regular"); // "regular", "event", "job", "media"
-  const socket = io(import.meta.env.VITE_SERVER_ROUTE);
   const [adminJobs, setAdminJobs] = useState([]);
   const [adminEvents, setAdminEvents] = useState([]);
   const [suggestedUsers, setSuggestedUsers] = useState([]);
@@ -252,6 +252,15 @@ function MainLayout({ loading }) {
     fetchAllPosts();
   }, []);
 
+  // Register user with socket on mount
+  useEffect(() => {
+    const tokenData = getTokenData();
+    if (tokenData?.id) {
+      socket.emit("register", tokenData.id);
+      console.log("Registered user ID with socket:", tokenData.id);
+    }
+  }, [socket]);
+
   // ✅ WebSocket listener for new posts
   useEffect(() => {
     socket.on("connect", () => {
@@ -317,6 +326,7 @@ function MainLayout({ loading }) {
     socket.on("postDeleted", (deletedPostId) => {
       setPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedPostId));
       setMyPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedPostId));
+      setSavedPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedPostId));
       setFilteredPosts((prevPosts) =>
         prevPosts ? prevPosts.filter((p) => p._id !== deletedPostId) : null
       );
@@ -334,6 +344,106 @@ function MainLayout({ loading }) {
       );
     });
 
+    socket.on("postEdited", (editedPost) => {
+      const updateFunc = (p) => (p._id === editedPost._id ? editedPost : p);
+      setPosts((prevPosts) => prevPosts.map(updateFunc));
+      setMyPosts((prevPosts) => prevPosts.map(updateFunc));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.map(updateFunc) : null
+      );
+    });
+
+    socket.on("jobDeleted", (deletedJobId) => {
+      setPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedJobId));
+      setJobPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedJobId));
+      setSavedPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedJobId));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.filter((p) => p._id !== deletedJobId) : null
+      );
+    });
+
+    socket.on("jobEdited", (editedJob) => {
+      const formattedJob = {
+        ...editedJob,
+        postType: "job",
+        _isAdmin: true,
+        _bannerTitle: "Career Announcements",
+        _headerIcon: "/images/Techno_logo.png",
+      };
+      const updateFunc = (p) => (p._id === editedJob._id ? formattedJob : p);
+      setPosts((prevPosts) => prevPosts.map(updateFunc));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.map(updateFunc) : null
+      );
+    });
+
+    socket.on("eventDeleted", (deletedEventId) => {
+      setPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedEventId));
+      setEventPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedEventId));
+      setSavedPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedEventId));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.filter((p) => p._id !== deletedEventId) : null
+      );
+    });
+
+    socket.on("eventEdited", (editedEvent) => {
+      const formattedEvent = {
+        ...editedEvent,
+        postType: "event",
+        _isAdmin: true,
+        _bannerTitle: "Campus Calendar",
+        _headerIcon: "/images/Techno_logo.png",
+        adminProfile: editedEvent.adminProfile || {
+          FirstName: "Techno",
+          LastName: "Admin",
+          ProfileImage: "/images/Techno_logo.png"
+        },
+      };
+      const updateFunc = (p) => (p._id === editedEvent._id ? formattedEvent : p);
+      setPosts((prevPosts) => prevPosts.map(updateFunc));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.map(updateFunc) : null
+      );
+    });
+
+    socket.on("storyDeleted", (deletedStoryId) => {
+      setPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedStoryId));
+      setSavedPosts((prevPosts) => prevPosts.filter((p) => p._id !== deletedStoryId));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.filter((p) => p._id !== deletedStoryId) : null
+      );
+    });
+
+    socket.on("announcementDeleted", (id) => {
+      setPosts((prevPosts) => prevPosts.filter((p) => p._id !== id));
+      setSavedPosts((prevPosts) => prevPosts.filter((p) => p._id !== id));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.filter((p) => p._id !== id) : null
+      );
+    });
+
+    socket.on("storyEdited", (editedStory) => {
+      const formattedStory = {
+        ...editedStory,
+        postType: "story",
+        _isAdmin: true,
+        _bannerTitle: "Spotlight",
+        _headerIcon: "/images/Techno_logo.png",
+        title: editedStory.title || editedStory.heading || "Untitled Story",
+        description: editedStory.description || editedStory.body || editedStory.content || "",
+        adminProfile: {
+          FirstName: "Techno",
+          LastName: "Admin",
+          ProfileImage: "/images/Techno_logo.png"
+        },
+      };
+      const updateFunc = (p) => (p._id === editedStory._id ? formattedStory : p);
+      setPosts((prevPosts) => prevPosts.map(updateFunc));
+      setFilteredPosts((prevPosts) =>
+        prevPosts ? prevPosts.map(updateFunc) : null
+      );
+    });
+
     // Clean up
     return () => {
       socket.off("newPost");
@@ -342,6 +452,14 @@ function MainLayout({ loading }) {
       socket.off("new_story");
       socket.off("postDeleted");
       socket.off("userDeleted");
+      socket.off("postEdited");
+      socket.off("jobDeleted");
+      socket.off("jobEdited");
+      socket.off("eventDeleted");
+      socket.off("eventEdited");
+      socket.off("storyDeleted");
+      socket.off("storyEdited");
+      socket.off("announcementDeleted");
     };
   }, [socket]);
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Bell, MegaphoneIcon } from 'lucide-react';
 import { Skeleton } from '../../shared';
+import socket from '../../../socket/socket';
 
 const AdminAnnouncements = () => {
   const [announcements, setAnnouncements] = useState([]);
@@ -36,6 +37,35 @@ const AdminAnnouncements = () => {
     };
 
     fetchAnnouncements();
+  }, []);
+
+  // WebSocket listeners for real-time announcements
+  useEffect(() => {
+    const handleNewAnnouncement = (newAnn) => {
+      setAnnouncements((prev) => {
+        const exists = prev.some((a) => a._id === newAnn._id);
+        if (exists) return prev;
+        return [newAnn, ...prev];
+      });
+    };
+
+    const handleAnnouncementDeleted = (id) => {
+      setAnnouncements((prev) => prev.filter((a) => a._id !== id));
+    };
+
+    const handleAnnouncementEdited = (editedAnn) => {
+      setAnnouncements((prev) => prev.map((a) => (a._id === editedAnn._id ? editedAnn : a)));
+    };
+
+    socket.on("newAnnouncement", handleNewAnnouncement);
+    socket.on("announcementDeleted", handleAnnouncementDeleted);
+    socket.on("announcementEdited", handleAnnouncementEdited);
+
+    return () => {
+      socket.off("newAnnouncement", handleNewAnnouncement);
+      socket.off("announcementDeleted", handleAnnouncementDeleted);
+      socket.off("announcementEdited", handleAnnouncementEdited);
+    };
   }, []);
 
   // Format date to show how long ago
