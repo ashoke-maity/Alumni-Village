@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Header from "../components/layout/Header";
 import ProfileSidebar from "../components/layout/ProfileSidebar";
-import axios from "axios";
+import axios from "../apis/axios";
 import {
   Users,
   Search,
@@ -51,13 +51,7 @@ function Network() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Debug user profile data
-  useEffect(() => {
-    if (userProfile) {
-      console.log("User Profile Data:", userProfile);
-      console.log("Profile Image URL:", userProfile.profileImage);
-    }
-  }, [userProfile]);
+
 
   const fetchConnectionStats = async () => {
     try {
@@ -155,7 +149,6 @@ function Network() {
   }, [users]);
 
   const handleFollow = async (targetUserId) => {
-    console.log('handleFollow called', targetUserId);
     setActionLoading((prev) => ({ ...prev, [targetUserId]: true }));
     setActionError((prev) => ({ ...prev, [targetUserId]: "" }));
     try {
@@ -165,7 +158,6 @@ function Network() {
         { targetUserId },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      console.log('Follow request response:', res.data);
       await fetchUsers();
       await fetchConnectionStatuses(users);
       fetchConnectionStats();

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import axios from "axios";
+import axios from "../../apis/axios";
 import {
   Bell,
   User,
@@ -12,6 +12,7 @@ import {
   Check,
   Trash2,
   Edit2,
+  Activity,
 } from "lucide-react";
 import { io } from "socket.io-client";
 import { toast } from "react-toastify";
@@ -70,10 +71,7 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
 
     fetchNotifications();
 
-    // Socket.io event listeners
-    socket.on("connect", () => {
-      console.log("Socket connected:", socket.id);
-    });
+
 
     socket.on("newNotification", (notification) => {
       setNotifications((prev) => [notification, ...prev]);
@@ -148,11 +146,6 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
   const handleLogout = () => {
     localStorage.clear();
     navigate("/");
-  };
-
-  const openSettings = () => {
-    setShowMenu(false);
-    navigate("/settings");
   };
 
   const toggleMenu = () => {
@@ -483,14 +476,14 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
                     <User size={20} className="text-gray-600 mr-3" />
                     <span className="text-gray-800">My Posts</span>
                   </Link>
-                  <button
-                    onClick={openSettings}
+                  <Link
+                    to="/home?view=activities"
+                    onClick={() => setShowMenu(false)}
                     className="flex items-center w-full py-3 px-4 rounded-lg hover:bg-gray-100 transition-colors"
                   >
-                    <Settings size={20} className="text-gray-600 mr-3" />
-                    <span className="text-gray-800">Settings</span>
-                  </button>
-
+                    <Activity size={20} className="text-gray-600 mr-3" />
+                    <span className="text-gray-800">Your Activities</span>
+                  </Link>
                   <div className="h-px bg-gray-200 my-4"></div>
 
                   <button

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios from "../../apis/axios";
 import { Bell, MegaphoneIcon } from 'lucide-react';
-import { Skeleton } from '../../shared';
-import socket from '../../../socket/socket';
+import { Skeleton } from "../shared";
+import socket from "../../socket/socket";
 
 const AdminAnnouncements = () => {
   const [announcements, setAnnouncements] = useState([]);

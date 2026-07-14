@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import axios from "../../apis/axios";
 import { useLocation } from "react-router-dom";
 import {
   UserCheck,
@@ -29,10 +29,7 @@ function ProfileSidebar({
   const initials = `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""
     }`.toUpperCase();
 
-  // Add console log to debug profile image
-  useEffect(() => {
-    console.log("Profile Image URL:", profileImage);
-  }, [profileImage]);
+
 
   const location = useLocation();
   const currentPath = location.pathname;
@@ -75,12 +72,9 @@ function ProfileSidebar({
                 className="w-24 h-24 object-cover rounded-full"
                 referrerPolicy="no-referrer"
                 crossOrigin="anonymous"
-                onError={(e) => {
-                  console.error("Image failed to load:", e);
-                  console.error("Image src:", profileImage);
+                onError={() => {
                   setImgError(true);
                 }}
-                onLoad={() => console.log("Image loaded successfully")}
               />
             ) : (
               <span className="text-6xl">{initials || <User size={80} />}</span>

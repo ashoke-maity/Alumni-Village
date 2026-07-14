@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import MainLayout from "../components/Home/web/MainLayout";
+import MainLayout from "../components/Home/MainLayout";
 import MobileMainLayout from "../components/mobile/MainLayout";
 
 

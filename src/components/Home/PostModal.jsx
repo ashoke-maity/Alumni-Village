@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
-import axios from "axios";
+import axios from "../../apis/axios";
 import {
   Calendar,
   Briefcase,
@@ -20,6 +20,7 @@ function PostModal({
   initials,
   firstName,
   lastName,
+  profileImage,
   onPostCreate,
   postType: initialPostType,
 }) {
@@ -182,9 +183,17 @@ function PostModal({
 
         {/* Header */}
         <div className="flex items-center mb-5 border-b pb-4">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white flex items-center justify-center text-sm font-bold mr-3 shadow-md">
-            {initials}
-          </div>
+          {profileImage ? (
+            <img
+              src={profileImage}
+              alt={`${firstName} ${lastName}`}
+              className="w-10 h-10 rounded-full object-cover mr-3 shadow-md"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white flex items-center justify-center text-sm font-bold mr-3 shadow-md">
+              {initials}
+            </div>
+          )}
           <div>
             <div className="text-base font-medium text-gray-800">
               {firstName} {lastName}

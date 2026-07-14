@@ -15,9 +15,9 @@ import {
   Users,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import axios from "axios";
+import axios from "../../apis/axios";
 
-function PostCard({ post, job, enableCommentAvatarFallback = true }) {
+function PostCard({ post, job, enableCommentAvatarFallback = true, onUnsave }) {
   const navigate = useNavigate();
   // Determine if we're rendering a job or a regular post
   const data = job || post;
@@ -239,10 +239,25 @@ function PostCard({ post, job, enableCommentAvatarFallback = true }) {
       if (typeof response.data?.saved !== 'undefined') {
         const newSavedState = response.data.saved;
         setSaved(newSavedState);
-        setSavedCount(prev => newSavedState ? prev + 1 : Math.max(0, prev - 1));
+        if (typeof response.data?.savedCount !== 'undefined') {
+          setSavedCount(response.data.savedCount);
+        } else {
+          setSavedCount(prev => newSavedState ? prev + 1 : Math.max(0, prev - 1));
+        }
+        if (!newSavedState && onUnsave) {
+          onUnsave(data._id);
+        }
       } else if (response.data?.message) {
-        setSaved(!saved);
-        setSavedCount(prev => !saved ? prev + 1 : Math.max(0, prev - 1));
+        const nextSavedState = !saved;
+        setSaved(nextSavedState);
+        if (typeof response.data?.savedCount !== 'undefined') {
+          setSavedCount(response.data.savedCount);
+        } else {
+          setSavedCount(prev => nextSavedState ? prev + 1 : Math.max(0, prev - 1));
+        }
+        if (!nextSavedState && onUnsave) {
+          onUnsave(data._id);
+        }
       }
     } catch (err) {
       if (err.response?.status === 400 && err.response?.data?.message === "Post already saved") {
@@ -295,7 +310,11 @@ function PostCard({ post, job, enableCommentAvatarFallback = true }) {
             LastName: response.data.comment.userDetails?.LastName || lastName
           }
         };
-        setComments(prevComments => [...prevComments, newCommentData]);
+        setComments((prevComments) => {
+          const exists = prevComments.some((c) => String(c._id) === String(newCommentData._id));
+          if (exists) return prevComments;
+          return [...prevComments, newCommentData];
+        });
         setNewComment("");
       } else {
         console.error('Invalid comment response:', response.data);
@@ -406,11 +425,13 @@ function PostCard({ post, job, enableCommentAvatarFallback = true }) {
         };
 
         setComments((prevComments) =>
-          prevComments.map((comment) =>
-            comment._id === commentId
-              ? { ...comment, replies: [...(comment.replies || []), newReply] }
-              : comment
-          )
+          prevComments.map((comment) => {
+            if (comment._id !== commentId) return comment;
+            const existingReplies = comment.replies || [];
+            const exists = existingReplies.some((r) => String(r._id) === String(newReply._id));
+            if (exists) return comment;
+            return { ...comment, replies: [...existingReplies, newReply] };
+          })
         );
         setReplyingTo(null);
         setReplyText("");

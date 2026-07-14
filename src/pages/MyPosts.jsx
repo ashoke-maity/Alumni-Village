@@ -1,5 +1,5 @@
 import { React, useState, useEffect } from "react";
-import axios from "axios";
+import axios from "../apis/axios";
 import {
   ChevronLeft,
   Image,
@@ -13,7 +13,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import PostCard from "../components/Home/web/PostCard";
+import PostCard from "../components/Home/PostCard";
 import ProfileSidebar from "../components/layout/ProfileSidebar";
 import Header from "../components/layout/Header";
 
@@ -80,15 +80,35 @@ function MyPosts() {
   const fetchEvents = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_USER_API_URL}/admin-events`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-          },
-        }
-      );
-      setEvents(response.data.events);
+      const token = localStorage.getItem("authToken");
+      const [eventPostsRes, adminEventsRes] = await Promise.all([
+        axios.get(`${import.meta.env.VITE_USER_API_URL}/user/event/posts`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        axios.get(`${import.meta.env.VITE_USER_API_URL}/admin-events`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      const adminEvents = (adminEventsRes.data.events || []).map(event => ({
+        ...event,
+        postType: "event",
+        _isAdmin: true,
+        _bannerTitle: "Campus Calendar",
+        _headerIcon: "/images/Techno_logo.png",
+        adminProfile: event.adminProfile || {
+          FirstName: event.adminFirstName || event.FirstName || "",
+          LastName: event.adminLastName || event.LastName || "",
+          ProfileImage: event.adminProfileImage || event.ProfileImage || "",
+        },
+      }));
+
+      const userEvents = (eventPostsRes.data || []).map(event => ({
+        ...event,
+        _isAdmin: false
+      }));
+
+      setEvents([...adminEvents, ...userEvents]);
       setLoading(false);
     } catch (err) {
       console.error("Error fetching events:", err);
@@ -100,15 +120,30 @@ function MyPosts() {
   const fetchJobs = async () => {
     setLoading(true);
     try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_USER_API_URL}/jobs`,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("authToken")}`,
-          },
-        }
-      );
-      setJobs(response.data.jobs);
+      const token = localStorage.getItem("authToken");
+      const [jobPostsRes, adminJobsRes] = await Promise.all([
+        axios.get(`${import.meta.env.VITE_USER_API_URL}/user/job/posts`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        axios.get(`${import.meta.env.VITE_USER_API_URL}/view/admin/jobs`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      const adminJobs = (adminJobsRes.data.jobs || []).map(job => ({
+        ...job,
+        postType: "job",
+        _isAdmin: true,
+        _bannerTitle: "Career Announcements",
+        _headerIcon: "/images/Techno_logo.png",
+      }));
+
+      const userJobs = (jobPostsRes.data || []).map(job => ({
+        ...job,
+        _isAdmin: false
+      }));
+
+      setJobs([...adminJobs, ...userJobs]);
       setLoading(false);
     } catch (err) {
       console.error("Error fetching jobs:", err);
@@ -523,7 +558,9 @@ function MyPosts() {
                 key={bookmark._id}
                 className="bg-white rounded-xl shadow-lg border border-gray-100 p-4 hover:shadow-xl transition-shadow duration-300"
               >
-                <PostCard post={bookmark.post} />
+                <PostCard post={bookmark.post} onUnsave={(id) => {
+                  setBookmarks(prev => prev.filter(b => b.post?._id !== id));
+                }} />
               </div>
             ))}
           </div>
@@ -537,7 +574,7 @@ function MyPosts() {
                 <div className="w-16 h-16 bg-teal-50 rounded-full flex items-center justify-center">
                   <Calendar size={24} className="text-teal-500" />
                 </div>
-              </div>
+               </div>
               <h3 className="text-lg font-semibold text-gray-800">
                 No upcoming events
               </h3>
@@ -548,28 +585,36 @@ function MyPosts() {
           );
         }
         return (
-          <div className="space-y-6">
-            {events.map((event) => (
-              <div
-                key={event._id}
-                className="bg-white rounded-xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-shadow duration-300"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-800">
-                      {event.title}
-                    </h3>
-                    <p className="text-gray-600 mt-2">{event.description}</p>
-                    <div className="mt-4 flex items-center text-sm text-gray-500">
-                      <Calendar size={16} className="mr-2" />
-                      <span>
-                        {new Date(event.eventDate).toLocaleDateString()}
-                      </span>
+          <div className="space-y-4">
+            {events.map((post) => {
+              if (post._isAdmin) {
+                return (
+                  <div
+                    key={post._id}
+                    className="bg-white rounded-xl shadow-lg border border-gray-100 hover:shadow-xl transition-shadow duration-300 overflow-hidden"
+                  >
+                    <div className="bg-gradient-to-r from-red-500 to-red-600 py-2 px-5 flex items-center">
+                      <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+                        <img
+                          src={post._headerIcon || "/images/Techno_logo.png"}
+                          alt="Logo"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <h2 className="text-xl font-bold text-white ml-3">
+                        {post._bannerTitle}
+                      </h2>
+                    </div>
+                    <div className="p-0">
+                      <PostCard post={post} />
                     </div>
                   </div>
-                </div>
-              </div>
-            ))}
+                );
+              }
+              return (
+                <PostCard key={post._id} post={{ ...post, postType: "event" }} />
+              );
+            })}
           </div>
         );
 
@@ -592,26 +637,36 @@ function MyPosts() {
           );
         }
         return (
-          <div className="space-y-6">
-            {jobs.map((job) => (
-              <div
-                key={job._id}
-                className="bg-white rounded-xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-shadow duration-300"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-800">
-                      {job.title}
-                    </h3>
-                    <p className="text-gray-600 mt-2">{job.description}</p>
-                    <div className="mt-4 flex items-center text-sm text-gray-500">
-                      <Briefcase size={16} className="mr-2" />
-                      <span>{job.company}</span>
+          <div className="space-y-4">
+            {jobs.map((post) => {
+              if (post._isAdmin) {
+                return (
+                  <div
+                    key={post._id}
+                    className="bg-white rounded-xl shadow-lg border border-gray-100 hover:shadow-xl transition-shadow duration-300 overflow-hidden"
+                  >
+                    <div className="bg-gradient-to-r from-red-500 to-red-600 py-2 px-5 flex items-center">
+                      <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+                        <img
+                          src={post._headerIcon || "/images/Techno_logo.png"}
+                          alt="Logo"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <h2 className="text-xl font-bold text-white ml-3">
+                        {post._bannerTitle}
+                      </h2>
+                    </div>
+                    <div className="p-0">
+                      <PostCard post={post} />
                     </div>
                   </div>
-                </div>
-              </div>
-            ))}
+                );
+              }
+              return (
+                <PostCard key={post._id} post={post} />
+              );
+            })}
           </div>
         );
     }

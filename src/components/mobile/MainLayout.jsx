@@ -1,11 +1,9 @@
-import { React, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PostCard from "./PostCard";
-import PostModal from "../Home/web/PostModal";
+import PostModal from "../Home/PostModal";
 import MobileHeader from "./Header";
 import MobileAdminAnnouncements from "./AdminAnnouncements";
-import ChatBot from "../chatbot/ChatBot";
-
 import {
   Users,
   Bookmark,
@@ -17,7 +15,7 @@ import {
   X,
   UserCheck,
 } from "lucide-react";
-import axios from "axios";
+import axios from "../../apis/axios";
 import { io } from "socket.io-client";
 
 function MobileMainLayout({ loading }) {
@@ -26,9 +24,14 @@ function MobileMainLayout({ loading }) {
   const [lastName, setLastName] = useState("");
   const [PassoutYear, setPassoutYear] = useState("");
   const [showPostModal, setShowPostModal] = useState(false);
+  const [profileImage, setProfileImage] = useState("");
   const [postType, setPostType] = useState("regular");
   const socket = io(import.meta.env.VITE_SERVER_ROUTE);
-  const [activeTab, setActiveTab] = useState("feed");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("view") || "feed";
+  const setActiveTab = (view) => {
+    setSearchParams({ view });
+  };
   const [suggestedUsers, setSuggestedUsers] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
 
@@ -59,6 +62,11 @@ function MobileMainLayout({ loading }) {
   const [savedItemsLoading, setSavedItemsLoading] = useState(true);
   const [savedItemsError, setSavedItemsError] = useState("");
 
+  // Activities state
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activitiesError, setActivitiesError] = useState("");
+
   // New post editing state
   const [editingPostId, setEditingPostId] = useState(null);
   const [editContent, setEditContent] = useState("");
@@ -75,10 +83,11 @@ function MobileMainLayout({ loading }) {
           }
         );
 
-        const { FirstName, LastName, PassoutYear } = response.data.user;
+        const { FirstName, LastName, PassoutYear, profileImage } = response.data.user;
         setFirstName(FirstName);
         setLastName(LastName);
         setPassoutYear(PassoutYear);
+        setProfileImage(profileImage || "");
       } catch (err) {
         console.error("Failed to fetch profile info:", err);
       }
@@ -167,11 +176,7 @@ function MobileMainLayout({ loading }) {
           adminStoriesPromise,
         ]);
 
-        // DEBUG: Log API responses to diagnose feed issues
-        console.log('userPostsRes', userPostsRes.data);
-        console.log('adminJobsRes', adminJobsRes.data);
-        console.log('adminEventsRes', adminEventsRes.data);
-        console.log('adminStoriesRes', adminStoriesRes.data);
+
 
         // Tag and flatten posts
         let userPosts = [];
@@ -256,13 +261,37 @@ function MobileMainLayout({ loading }) {
     }
   }, [activeTab]);
 
+  // Fetch user activities on tab change
+  useEffect(() => {
+    const fetchActivities = async () => {
+      setActivitiesLoading(true);
+      setActivitiesError("");
+      try {
+        const response = await axios.get(
+          `${import.meta.env.VITE_USER_API_URL}/user/activities`,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+            },
+          }
+        );
+        setActivities(response.data);
+      } catch (err) {
+        setActivitiesError("Failed to load your activities.");
+        console.error(err);
+      } finally {
+        setActivitiesLoading(false);
+      }
+    };
+
+    if (activeTab === "activities") {
+      fetchActivities();
+    }
+  }, [activeTab]);
+
   // ✅ WebSocket listener for new posts
   useEffect(() => {
-    socket.on("connect", () => {
-      console.log("Socket connected:", socket.id);
-    });
     socket.on("newPost", (post) => {
-      console.log("Received newPost:", post);
       setPosts((prevPosts) => [post, ...prevPosts]); // Add new post at top
     });
 
@@ -745,7 +774,56 @@ function MobileMainLayout({ loading }) {
                       key={savedPost._id}
                       className="bg-white rounded-xl shadow-sm border border-gray-100 p-4"
                     >
-                      <PostCard post={savedPost} />
+                      <PostCard post={savedPost} onUnsave={(id) => {
+                        setSavedItems(prev => prev.filter(p => p._id !== id));
+                      }} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "activities" && (
+            <div className="bg-white rounded-xl shadow-sm p-4">
+              <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                <Activity size={18} className="text-red-500 mr-2" />
+                Your Activities
+              </h3>
+              {activitiesLoading ? (
+                <div className="text-center py-8">
+                  <div className="flex justify-center">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-500"></div>
+                  </div>
+                  <p className="text-gray-500 mt-4">Loading your activities...</p>
+                </div>
+              ) : activitiesError ? (
+                <div className="text-center py-8">
+                  <p className="text-red-500 font-medium">{activitiesError}</p>
+                  <button className="mt-3 text-red-600 text-sm hover:underline">
+                    Try again
+                  </button>
+                </div>
+              ) : activities.length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="w-16 h-16 bg-gray-100 rounded-full mx-auto flex items-center justify-center mb-4">
+                    <Activity size={24} className="text-gray-400" />
+                  </div>
+                  <h3 className="text-gray-600 font-medium mb-1">
+                    No activities yet
+                  </h3>
+                  <p className="text-gray-500 text-sm">
+                    Posts you like or comment on will appear here
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {activities.map((actPost) => (
+                    <div
+                      key={actPost._id}
+                      className="bg-white rounded-xl shadow-sm border border-gray-100 p-4"
+                    >
+                      <PostCard post={actPost} />
                     </div>
                   ))}
                 </div>
@@ -888,6 +966,7 @@ function MobileMainLayout({ loading }) {
         initials={initials}
         firstName={firstName}
         lastName={lastName}
+        profileImage={profileImage}
         onPostCreate={handlePostCreate}
         postType={postType}
       />

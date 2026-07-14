@@ -1,16 +1,15 @@
 import { React, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import Header from "../../layout/Header";
-import ProfileSidebar from "../../layout/ProfileSidebar";
-import PostCard from "../web/PostCard";
+import axios from "../../apis/axios";
+import Header from "../layout/Header";
+import ProfileSidebar from "../layout/ProfileSidebar";
+import PostCard from "./PostCard";
 import { X, UserCheck, UserPlus } from "lucide-react";
-import socket from "../../../socket/socket";
 
-function GetEvents() {
+function SavedPosts() {
   const navigate = useNavigate();
   const [state, setState] = useState({
-    eventPosts: [],
+    savedPosts: [],
     loading: true,
     error: null,
     firstName: "",
@@ -34,20 +33,13 @@ function GetEvents() {
   useEffect(() => {
     const loadAllData = async () => {
       try {
-        const [profileRes, eventPostsRes, adminEventsRes, followersRes, followingRes] =
+        const [profileRes, savedPostsRes, followersRes, followingRes] =
           await Promise.all([
             fetchData("/user/dashboard"),
-            fetchData("/user/event/posts"), // User event posts
-            fetchData("/admin-events"),     // Admin events
+            fetchData("/user/saved/posts"),
             fetchData("/followers"),
             fetchData("/following"),
           ]);
-
-        // Merge user and admin events, admin events first (optional)
-        const allEvents = [
-          ...(adminEventsRes.data.events || []),
-          ...(eventPostsRes.data || []),
-        ];
 
         setState((prev) => ({
           ...prev,
@@ -55,7 +47,7 @@ function GetEvents() {
           lastName: profileRes.data.user.LastName,
           profileImage: profileRes.data.user.profileImage,
           bio: profileRes.data.user.Bio || profileRes.data.user.bio || "",
-          eventPosts: allEvents, // Show both admin and user events
+          savedPosts: savedPostsRes.data,
           connectionsList: followersRes.data.followers || [],
           followingList: followingRes.data.following || [],
           connectionStats: {
@@ -64,7 +56,7 @@ function GetEvents() {
           },
           loading: false,
         }));
-      } catch (error) {
+      } catch (err) {
         setState((prev) => ({
           ...prev,
           error: "Failed to load data",
@@ -74,19 +66,6 @@ function GetEvents() {
     };
 
     loadAllData();
-  }, []);
-
-  useEffect(() => {
-    socket.on("new_event", (newEvent) => {
-      setState((prev) => ({
-        ...prev,
-        eventPosts: [newEvent, ...prev.eventPosts],
-      }));
-    });
-
-    return () => {
-      socket.off("new_event");
-    };
   }, []);
 
   const handleUserAction = async (actionType, userId) => {
@@ -110,7 +89,7 @@ function GetEvents() {
           ...prev.connectionStats,
           [actionType === "unfollow" ? "following" : "connections"]:
             prev.connectionStats[
-            actionType === "unfollow" ? "following" : "connections"
+              actionType === "unfollow" ? "following" : "connections"
             ] - 1,
         },
       }));
@@ -182,19 +161,21 @@ function GetEvents() {
     );
 
   const {
-    eventPosts,
+    savedPosts,
     loading,
     error,
     firstName,
     lastName,
+    profileImage,
     connectionStats,
     connectionsList,
     followingList,
     showConnectionsPopup,
     showFollowingPopup,
   } = state;
-  const initials = `${firstName?.[0] || ""}${lastName?.[0] || ""
-    }`.toUpperCase();
+  const initials = `${firstName?.[0] || ""}${
+    lastName?.[0] || ""
+  }`.toUpperCase();
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -203,8 +184,7 @@ function GetEvents() {
         <div className="flex gap-8">
           <div className="w-80 flex-shrink-0">
             <ProfileSidebar
-              {...{ initials, firstName, lastName, bio: state.bio, connectionStats }}
-              profileImage={state.profileImage}
+              {...{ initials, firstName, lastName, profileImage, bio: state.bio, connectionStats }}
               setShowConnectionsPopup={(show) =>
                 setState((prev) => ({ ...prev, showConnectionsPopup: show }))
               }
@@ -215,19 +195,21 @@ function GetEvents() {
             />
           </div>
           <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-800 mb-6">Events</h1>
+            <h1 className="text-2xl font-bold text-gray-800 mb-6">
+              Saved Posts
+            </h1>
             {loading ? (
-              <div className="text-center py-4">Loading events...</div>
+              <div className="text-center py-4">Loading saved posts...</div>
             ) : error ? (
               <div className="text-center text-red-500 py-4">{error}</div>
-            ) : eventPosts.length === 0 ? (
+            ) : savedPosts.length === 0 ? (
               <div className="text-center py-8 bg-white rounded-lg shadow">
-                <div className="text-gray-500">No events yet</div>
+                <div className="text-gray-500">No saved posts yet</div>
               </div>
             ) : (
               <div className="space-y-4">
-                {eventPosts.map((post) => (
-                  <PostCard key={post._id} post={{ ...post, postType: "event" }} />
+                {savedPosts.map((post) => (
+                  <PostCard key={post._id} post={post} />
                 ))}
               </div>
             )}
@@ -258,4 +240,4 @@ function GetEvents() {
   );
 }
 
-export default GetEvents;
+export default SavedPosts;

@@ -1,10 +1,10 @@
 import { React, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import socket from "../../../socket/socket";
-import axios from "axios";
+import socket from "../../socket/socket";
+import axios from "../../apis/axios";
 import ReactMarkdown from "react-markdown";
-import { getTokenData } from "../../../utils/helpers";
+import { getTokenData } from "../../utils/helpers";
 import {
   Calendar,
   Briefcase,
@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 
-function PostCard({ post, job, hideInteractions }) {
+function PostCard({ post, job, hideInteractions, onUnsave }) {
   const navigate = useNavigate();
   const isJobLike = (obj) => obj && typeof obj === 'object' && obj.jobTitle && obj.jobType && obj.location;
   const resolvedJob = job || (isJobLike(post) ? post : null);
@@ -300,7 +300,11 @@ function PostCard({ post, job, hideInteractions }) {
               "",
           },
         };
-        setComments((prevComments) => [...prevComments, newCommentData]);
+        setComments((prevComments) => {
+          const exists = prevComments.some((c) => String(c._id) === String(newCommentData._id));
+          if (exists) return prevComments;
+          return [...prevComments, newCommentData];
+        });
         setNewComment("");
       }
     } catch {
@@ -576,11 +580,13 @@ function PostCard({ post, job, hideInteractions }) {
         };
 
         setComments((prevComments) =>
-          prevComments.map((comment) =>
-            comment._id === commentId
-              ? { ...comment, replies: [...(comment.replies || []), newReply] }
-              : comment
-          )
+          prevComments.map((comment) => {
+            if (comment._id !== commentId) return comment;
+            const existingReplies = comment.replies || [];
+            const exists = existingReplies.some((r) => String(r._id) === String(newReply._id));
+            if (exists) return comment;
+            return { ...comment, replies: [...existingReplies, newReply] };
+          })
         );
         setReplyingTo(null);
         setReplyText("");
@@ -614,10 +620,25 @@ function PostCard({ post, job, hideInteractions }) {
       if (typeof response.data?.saved !== 'undefined') {
         const newSavedState = response.data.saved;
         setSaved(newSavedState);
-        setSavedCount(prev => newSavedState ? prev + 1 : Math.max(0, prev - 1));
+        if (typeof response.data?.savedCount !== 'undefined') {
+          setSavedCount(response.data.savedCount);
+        } else {
+          setSavedCount(prev => newSavedState ? prev + 1 : Math.max(0, prev - 1));
+        }
+        if (!newSavedState && onUnsave) {
+          onUnsave(data._id);
+        }
       } else if (response.data?.message) {
-        setSaved(!saved);
-        setSavedCount(prev => !saved ? prev + 1 : Math.max(0, prev - 1));
+        const nextSavedState = !saved;
+        setSaved(nextSavedState);
+        if (typeof response.data?.savedCount !== 'undefined') {
+          setSavedCount(response.data.savedCount);
+        } else {
+          setSavedCount(prev => nextSavedState ? prev + 1 : Math.max(0, prev - 1));
+        }
+        if (!nextSavedState && onUnsave) {
+          onUnsave(data._id);
+        }
       }
     } catch (err) {
       if (err.response?.status === 400 && err.response?.data?.message === "Post already saved") {
@@ -1061,9 +1082,9 @@ function PostCard({ post, job, hideInteractions }) {
       <div className="mt-3">
         {job ? (
           renderJobDetails()
-        ) : post && post.postType === "job" ? (
+        ) : post && post.postType === "job" && post.jobDetails ? (
           renderJobDetails()
-        ) : post && post.postType === "event" ? (
+        ) : post && post.postType === "event" && (post.eventDetails || post.adminProfile || post._isAdmin) ? (
           renderEventDetails()
         ) : post && post.postType === "story" && data.adminProfile ? (
           renderAdminStoryDetails()

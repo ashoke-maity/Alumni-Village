@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Home from '../pages/Home';
@@ -6,14 +6,12 @@ import Login from '../components/others/Login';
 
 import ProfileSetup from '../components/others/profileSetup';
 import AcceptInvite from '../components/others/AcceptInvite';
-import UserSettings from "../components/mobile/UserSettings";
 import UserProfile from '../pages/UserProfile';
 import ViewProfile from '../pages/ViewProfile';
 import EditProfile from '../pages/EditProfile';
 
 import NotFound from '../pages/NotFound';
 import MyPosts from "../pages/MyPosts";
-import ChatBot from '../components/chatbot/ChatBot';
 import Onboarding from '../components/others/Onboarding';
 import About from '../pages/About';
 import Terms from '../pages/Terms';
@@ -22,9 +20,9 @@ import Contact from '../pages/Contact';
 
 function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AppContent />
-    </BrowserRouter>
+    </Router>
   );
 }
 
@@ -33,13 +31,6 @@ function App() {
 function AppContent() {
   // Using the current location from React Router
   const location = useLocation();
-
-  // Hide chatbot on all sign-in related pages
-  const isAuthPage = location.pathname === '/' ||
-    location.pathname.includes('/login') ||
-    location.pathname.includes('/register') ||
-    location.pathname.includes('/phone-verification') ||
-    location.pathname.includes('/profile-setup');
 
   return (
     <>
@@ -55,9 +46,6 @@ function AppContent() {
         pauseOnHover
         theme="light"
       />
-
-      {/* Only show the chatbot on user routes */}
-      {!isAuthPage && <ChatBot />}
 
       <Routes>
         {/* User Routes */}
@@ -77,7 +65,6 @@ function AppContent() {
         <Route path="/profile/:userId" element={<UserProfile />} />
         <Route path="/profile" element={<ViewProfile />} />
         <Route path="/profile/edit" element={<EditProfile />} />
-        <Route path="/settings" element={<UserSettings />} />
         {/* Redirect old routes to unified layout with view params */}
         <Route path="/saved-posts" element={<Home />} />
         <Route path="/get-events" element={<Home />} />

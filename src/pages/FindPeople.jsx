@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Header from "../components/layout/Header";
 import ProfileSidebar from "../components/layout/ProfileSidebar";
-import axios from "axios";
+import axios from "../apis/axios";
 import {
   Users,
   Search,

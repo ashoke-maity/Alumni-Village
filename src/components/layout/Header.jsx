@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { toast, ToastContainer } from "react-toastify";
-import axios from "axios";
+import axios from "../../apis/axios";
 import {
   Bell,
   User,
@@ -14,6 +14,7 @@ import {
   Trash2,
   Check,
   UserSearch,
+  Activity,
 } from "lucide-react";
 
 function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoClick }) {
@@ -184,11 +185,6 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
   const handleLogout = () => {
     localStorage.clear();
     navigate("/");
-  };
-
-  const openSettings = () => {
-    setDropdownOpen(false);
-    navigate("/settings");
   };
 
   // Debounce search
@@ -449,7 +445,7 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
                   <Users size={16} />
                   View Profile
                 </button>
-                <button
+                 <button
                   onClick={() => {
                     setDropdownOpen(false);
                     navigate('/profile/edit');
@@ -462,21 +458,13 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
                 <button
                   onClick={() => {
                     setDropdownOpen(false);
-                    openSettings();
+                    navigate('/home?view=activities');
                   }}
                   className="w-full text-left px-4 py-2 hover:bg-gray-50 cursor-pointer flex items-center gap-2 text-gray-700"
                 >
-                  <Settings size={16} />
-                  Need Help
+                  <Activity size={16} />
+                  Your Activities
                 </button>
-                <div className="border-t my-1"></div>
-                {/* Need Help Dropdown Section - nested or separate? User asked for "Another dropdown".
-                    Let's put Need Help as a separate top level item instead of inside user menu, 
-                    but wait, I can just add a "Need Help" section here if that's what "Another dropdown" meant? 
-                    "make another dropdown named 'Need Help' there". 
-                    "There" usually implies the Navbar. 
-                    I'll implement "Need Help" as a separate top-level component in the navbar.
-                 */}
                 <button
                   onClick={handleLogout}
                   className="w-full text-left px-4 py-2 hover:bg-gray-50 cursor-pointer flex items-center gap-2 text-red-600"

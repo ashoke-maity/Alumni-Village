@@ -1,11 +1,11 @@
 import { React, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import Header from "../../layout/Header";
-import ProfileSidebar from "../../layout/ProfileSidebar";
-import PostCard from "../web/PostCard";
+import axios from "../../apis/axios";
+import Header from "../layout/Header";
+import ProfileSidebar from "../layout/ProfileSidebar";
+import PostCard from "./PostCard";
 import { X, UserCheck, UserPlus } from "lucide-react";
-import socket from "../../../socket/socket";
+import socket from "../../socket/socket";
 
 function GetJobs() {
   const navigate = useNavigate();

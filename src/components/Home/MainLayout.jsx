@@ -2,9 +2,8 @@ import { React, useEffect, useState, useRef } from "react";
 import PostCard from "./PostCard";
 import PostModal from "./PostModal";
 import AdminAnnouncements from "./AdminAnnouncementsFetchedByUser";
-import ProfileSidebar from "../../layout/ProfileSidebar";
-import Header from "../../layout/Header";
-import ChatBot from "../../chatbot/ChatBot";
+import ProfileSidebar from "../layout/ProfileSidebar";
+import Header from "../layout/Header";
 import {
   Users,
   Calendar,
@@ -19,12 +18,12 @@ import {
   Search,
   UserSearch,
 } from "lucide-react";
-import axios from "axios";
-import socket from "../../../socket/socket";
+import axios from "../../apis/axios";
+import socket from "../../socket/socket";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import ErrorBoundary from "../../common/ErrorBoundary";
-import { getTokenData } from "../../../utils/helpers";
+import { ErrorBoundary } from "../shared";
+import { getTokenData } from "../../utils/helpers";
 
 function MainLayout({ loading }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -64,6 +63,8 @@ function MainLayout({ loading }) {
   // View-specific states
   const [savedPosts, setSavedPosts] = useState([]);
   const [savedPostsLoading, setSavedPostsLoading] = useState(false);
+  const [activities, setActivities] = useState([]);
+  const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [eventPosts, setEventPosts] = useState([]);
   const [eventPostsLoading, setEventPostsLoading] = useState(false);
   const [jobPosts, setJobPosts] = useState([]);
@@ -120,9 +121,6 @@ function MainLayout({ loading }) {
   const handleFollow = async (targetUserId) => {
     try {
       const token = localStorage.getItem("authToken");
-      console.log("Token:", token);
-      console.log("Sending follow request to:", targetUserId);
-
       const response = await axios.post(
         `${import.meta.env.VITE_USER_API_URL}/follow-request`,
         { targetUserId }, // ensure this is an object with a key called targetUserId
@@ -133,7 +131,6 @@ function MainLayout({ loading }) {
         }
       );
 
-      console.log("Follow request sent:", response.data);
       if (response.data.status === 1) {
         setSentRequests((prev) => [...prev, targetUserId]);
       }
@@ -257,15 +254,11 @@ function MainLayout({ loading }) {
     const tokenData = getTokenData();
     if (tokenData?.id) {
       socket.emit("register", tokenData.id);
-      console.log("Registered user ID with socket:", tokenData.id);
     }
   }, [socket]);
 
   // ✅ WebSocket listener for new posts
   useEffect(() => {
-    socket.on("connect", () => {
-      console.log("Socket connected:", socket.id);
-    });
 
     socket.on("newPost", (post) => {
       setPosts((prevPosts) => {
@@ -518,6 +511,64 @@ function MainLayout({ loading }) {
         }
       };
       fetchSavedPosts();
+    }
+  }, [currentView]);
+
+  // Fetch user activities when view changes to activities
+  useEffect(() => {
+    if (currentView === "activities") {
+      const fetchActivities = async () => {
+        setActivitiesLoading(true);
+        try {
+          const token = localStorage.getItem("authToken");
+          const response = await axios.get(
+            `${import.meta.env.VITE_USER_API_URL}/user/activities`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            }
+          );
+
+          const processedActivities = (response.data || []).map(post => {
+            if (post._postType === 'adminJob') {
+              return {
+                ...post,
+                postType: "job",
+                _isAdmin: true,
+                _bannerTitle: "Career Announcements",
+                _headerIcon: "/images/Techno_logo.png"
+              };
+            } else if (post._postType === 'adminEvent') {
+              return {
+                ...post,
+                postType: "event",
+                _isAdmin: true,
+                _bannerTitle: "Campus Calendar",
+                _headerIcon: "/images/Techno_logo.png"
+              };
+            } else if (post._postType === 'adminStory') {
+              return {
+                ...post,
+                postType: "story",
+                _isAdmin: true,
+                _bannerTitle: "Spotlight",
+                _headerIcon: "/images/Techno_logo.png"
+              };
+            }
+            return {
+              ...post,
+              _isAdmin: false,
+            };
+          });
+
+          setActivities(processedActivities);
+        } catch (err) {
+          console.error("Failed to fetch user activities:", err);
+          setActivities([]);
+        } finally {
+          setActivitiesLoading(false);
+        }
+      };
+      fetchActivities();
     }
   }, [currentView]);
 
@@ -983,6 +1034,64 @@ function MainLayout({ loading }) {
                   </div>
                   <div className="p-0">
                     <ErrorBoundary>
+                      <PostCard post={post} onUnsave={(id) => {
+                        setSavedPosts(prev => prev.filter(p => p._id !== id));
+                      }} />
+                    </ErrorBoundary>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <ErrorBoundary key={post._id}>
+                <PostCard post={post} onUnsave={(id) => {
+                  setSavedPosts(prev => prev.filter(p => p._id !== id));
+                }} />
+              </ErrorBoundary>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const ActivitiesView = () => (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold text-gray-800 mb-6">Your Activities</h1>
+      {activitiesLoading ? (
+        <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-8 text-center">
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-500"></div>
+          </div>
+          <p className="text-gray-500 mt-4">Loading your activities...</p>
+        </div>
+      ) : activities.length === 0 ? (
+        <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-8 text-center">
+          <div className="text-gray-500">No recent likes or comments found</div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {activities.map((post) => {
+            if (post._isAdmin) {
+              return (
+                <div
+                  key={post._id}
+                  className="bg-white rounded-xl shadow-lg border border-gray-100 hover:shadow-xl transition-shadow duration-300 overflow-hidden"
+                >
+                  <div className="bg-gradient-to-r from-red-500 to-red-600 py-2 px-5 flex items-center">
+                    <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+                      <img
+                        src={post._headerIcon || "/images/Techno_logo.png"}
+                        alt="Logo"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <h2 className="text-xl font-bold text-white ml-3">
+                      {post._bannerTitle}
+                    </h2>
+                  </div>
+                  <div className="p-0">
+                    <ErrorBoundary>
                       <PostCard post={post} />
                     </ErrorBoundary>
                   </div>
@@ -1401,6 +1510,8 @@ function MainLayout({ loading }) {
     switch (currentView) {
       case "saved-posts":
         return <SavedPostsView />;
+      case "activities":
+        return <ActivitiesView />;
       case "events":
         return <EventsView />;
       case "jobs":
@@ -1729,6 +1840,7 @@ function MainLayout({ loading }) {
         initials={initials}
         firstName={firstName}
         lastName={lastName}
+        profileImage={profileImage}
         onPostCreate={handlePostCreate}
         postType={postType}
       />

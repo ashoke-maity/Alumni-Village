@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import axios from "../apis/axios";
 import Header from "../components/layout/Header";
 import { UserPlus, UserCheck, Mail, Phone, Briefcase, GraduationCap, MapPin, CalendarDays, LinkIcon, BookOpen, Grid, List, Info, X, Users } from "lucide-react";
-import PostCard from "../components/Home/web/PostCard";
+import PostCard from "../components/Home/PostCard";
 import MobilePostCard from "../components/mobile/PostCard";
 
 function UserProfile() {
@@ -63,9 +63,6 @@ function UserProfile() {
             },
           }
         );
-
-        console.log("Profile data received:", profileResponse.data.user);
-        console.log("Profile image URL:", profileResponse.data.user.profileImage);
 
         setProfileData(profileResponse.data.user);
         setCurrentUserData(currentUserResponse.data.user);
