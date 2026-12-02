@@ -545,21 +545,22 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
     }
   };
 
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
   const handleSubmitReply = async (commentId) => {
-    if (!replyText.trim()) return;
+    if (!replyText.trim() || isSubmittingReply) return;
+    setIsSubmittingReply(true);
 
     try {
       const token = localStorage.getItem("authToken");
       let url;
+
       if (isAdminPost) {
         url = `${import.meta.env.VITE_USER_API_URL}/user/admin/reply/${postType}/${data._id}/${commentId}`;
       } else {
         url = `${import.meta.env.VITE_USER_API_URL}/user/comment/reply/${data._id}/${commentId}`;
       }
 
-      const body = { replyText: replyText.trim() };
-
-      const response = await axios.post(url, body, {
+      const response = await axios.post(url, { replyText: replyText.trim() }, {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -572,11 +573,12 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
           text: response.data.reply.text,
           createdAt: response.data.reply.createdAt,
           userId: {
-            _id: response.data.reply.userId._id,
-            FirstName: response.data.reply.userId.FirstName,
-            LastName: response.data.reply.userId.LastName,
-            profileImage: response.data.reply.userId.profileImage || "",
+            _id: response.data.reply.userId?._id || userId,
+            FirstName: response.data.reply.userId?.FirstName || userInfo.FirstName,
+            LastName: response.data.reply.userId?.LastName || userInfo.LastName,
+            profileImage: response.data.reply.userId?.profileImage || userInfo.profileImage,
           },
+          likes: [],
         };
 
         setComments((prevComments) =>
@@ -591,9 +593,11 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
         setReplyingTo(null);
         setReplyText("");
       }
-    } catch {
-      console.error("Failed to post reply.");
+    } catch (err) {
+      console.error("Failed to post reply:", err);
       alert("Failed to post reply. Please try again.");
+    } finally {
+      setIsSubmittingReply(false);
     }
   };
 
@@ -1082,7 +1086,7 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
       <div className="mt-3">
         {job ? (
           renderJobDetails()
-        ) : post && post.postType === "job" && post.jobDetails ? (
+        ) : post && post.postType === "job" && (post.jobDetails || post._isAdmin || post.postedByAdmin) ? (
           renderJobDetails()
         ) : post && post.postType === "event" && (post.eventDetails || post.adminProfile || post._isAdmin) ? (
           renderEventDetails()
@@ -1096,7 +1100,7 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
                 a: ({ ...props }) => <a className="text-blue-600 hover:underline" {...props} />
               }}
             >
-              {data.content}
+              {data.content || data.announcementContent || data.description || data.text || ""}
             </ReactMarkdown>
           </div>
         )}
