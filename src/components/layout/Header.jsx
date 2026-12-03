@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { toast, ToastContainer } from "react-toastify";
 import axios from "../../apis/axios";
+import socket from "../../socket/socket";
+import { getTokenData } from "../../utils/helpers";
 import {
   Bell,
   User,
@@ -15,6 +17,7 @@ import {
   Check,
   UserSearch,
   Activity,
+  Mail,
 } from "lucide-react";
 
 function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoClick }) {
@@ -34,6 +37,7 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [profileImage, setProfileImage] = useState(""); // Add this state
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0);
 
   const initials = `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""
     }`.toUpperCase();
@@ -91,6 +95,49 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
     fetchNotifications();
     fetchProfile();
 
+    const fetchUnreadMessages = async () => {
+      try {
+        const res = await axios.get(`${import.meta.env.VITE_USER_API_URL}/user/messages`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.data?.status === 1) {
+          setUnreadMsgCount(res.data.unreadCount || 0);
+        }
+      } catch (err) {
+        console.error("Failed to fetch unread message count", err);
+      }
+    };
+    fetchUnreadMessages();
+
+    const tokenData = getTokenData();
+    const registerRoom = () => {
+      if (tokenData?.id) {
+        socket.emit("register", tokenData.id);
+      }
+    };
+    registerRoom();
+    socket.on("connect", registerRoom);
+
+    const handleNewNotification = (notification) => {
+      setNotifications((prev) => {
+        if (prev.some((n) => n._id === notification._id)) return prev;
+        return [notification, ...prev];
+      });
+    };
+    const handleNewAdminMessage = () => {
+      setUnreadMsgCount((prev) => prev + 1);
+    };
+    const handleNewBatchMessageReply = ({ reply }) => {
+      if (reply && reply.senderType !== "user") {
+        fetchUnreadMessages();
+      }
+    };
+
+    socket.on("newNotification", handleNewNotification);
+    socket.on("newAdminMessage", handleNewAdminMessage);
+    socket.on("newBatchMessageReply", handleNewBatchMessageReply);
+    window.addEventListener("adminMessagesUpdated", fetchUnreadMessages);
+
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setDropdownOpen(false);
@@ -103,14 +150,21 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
       }
       if (
         searchDropdownRef.current &&
-        !searchDropdownRef.current.contains(event.target)
+        !searchDropdownRef.current.contains(e.target)
       ) {
         setSearchResults(null);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      socket.off("connect", registerRoom);
+      socket.off("newNotification", handleNewNotification);
+      socket.off("newAdminMessage", handleNewAdminMessage);
+      socket.off("newBatchMessageReply", handleNewBatchMessageReply);
+      window.removeEventListener("adminMessagesUpdated", fetchUnreadMessages);
+    };
   }, []);
 
   const handleAccept = async (senderId) => {
@@ -320,10 +374,37 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
                     notifications.map((notif, index) => (
                       <div
                         key={notif._id || index}
-                        className="py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors px-2 rounded flex justify-between items-start"
+                        onClick={async () => {
+                          if (notif.type === "admin-message") {
+                            if (!notif.isRead) {
+                              try {
+                                const token = localStorage.getItem("authToken");
+                                await axios.put(
+                                  `${import.meta.env.VITE_USER_API_URL}/${notif._id}/read`,
+                                  {},
+                                  { headers: { Authorization: `Bearer ${token}` } }
+                                );
+                                setNotifications((prev) =>
+                                  prev.map((n) => (n._id === notif._id ? { ...n, isRead: true } : n))
+                                );
+                              } catch (err) {
+                                console.error("Failed to mark notification read", err);
+                              }
+                            }
+                            setNotificationOpen(false);
+                            if (onViewChange) {
+                              onViewChange("messages");
+                            } else {
+                              navigate("/home?view=messages");
+                            }
+                          }
+                        }}
+                        className={`py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors px-2 rounded flex justify-between items-start ${
+                          notif.type === "admin-message" ? "cursor-pointer" : ""
+                        } ${!notif.isRead ? "bg-red-50/40" : ""}`}
                       >
                         <div>
-                          <p className="text-sm">{notif.message}</p>
+                          <p className="text-sm text-gray-800">{notif.message}</p>
                           <span className="text-xs text-gray-500">
                             {notif.timeAgo || notif.createdAt}
                           </span>
@@ -371,6 +452,31 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
               </div>
             )}
           </div>
+
+          <div className="w-px h-6 bg-red-400"></div>
+
+          <button
+            onClick={() => {
+              if (onViewChange) {
+                onViewChange("messages");
+                navigate("/home?view=messages");
+              } else {
+                navigate("/messages");
+              }
+            }}
+            className="relative flex items-center gap-1 hover:text-gray-200 transition-colors"
+            title="Messages"
+          >
+            <div className="flex items-center cursor-pointer relative">
+              <Mail size={20} />
+              {unreadMsgCount > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-white text-red-600 rounded-full leading-none">
+                  {unreadMsgCount}
+                </span>
+              )}
+              <span className="hidden lg:inline px-1">Messages</span>
+            </div>
+          </button>
 
           <div className="w-px h-6 bg-red-400"></div>
 
@@ -566,6 +672,13 @@ function Header({ onUserClick, onPostClick, onViewChange, currentView, onLogoCli
               onClick={() => setMobileMenuOpen(false)}
             >
               Profile
+            </Link>
+            <Link
+              to="/messages"
+              className="block hover:text-red-600"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Messages {unreadMsgCount > 0 ? `(${unreadMsgCount})` : ""}
             </Link>
             <Link
               to="/notifications"

@@ -69,6 +69,7 @@ function AppContent() {
         <Route path="/saved-posts" element={<Home />} />
         <Route path="/get-events" element={<Home />} />
         <Route path="/get-jobs" element={<Home />} />
+        <Route path="/messages" element={<Home />} />
         <Route path="/my-posts" element={<MyPosts />} />
         <Route path="/about" element={<About />} />
         <Route path="/terms" element={<Terms />} />

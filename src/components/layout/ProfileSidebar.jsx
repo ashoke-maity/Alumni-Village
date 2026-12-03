@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Image,
   User,
+  Mail,
 } from "lucide-react";
 
 function ProfileSidebar({
@@ -24,6 +25,7 @@ function ProfileSidebar({
   lastName = "",
   profileImage = "",
   bio = "",
+  unreadMessagesCount = 0,
 }) {
   const [imgError, setImgError] = useState(false);
   const initials = `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""
@@ -51,6 +53,7 @@ function ProfileSidebar({
         "events": "/get-events",
         "jobs": "/get-jobs",
         "my-posts": "/my-posts",
+        "messages": "/messages",
       };
       navigate(routeMap[view] || "/home");
     }
@@ -176,6 +179,24 @@ function ProfileSidebar({
             <Image size={18} className="text-red-500 mr-3" />
             <span className="text-gray-700">My Posts</span>
             <ChevronRight size={16} className="ml-auto text-gray-400" />
+          </a>
+          <a
+            href="#"
+            className={`flex items-center py-2 px-3 rounded-lg transition-colors duration-300 ${isViewActive("messages") || isActive("/messages") ? "bg-red-100 text-red-700 font-semibold" : "hover:bg-red-50"}`}
+            onClick={(e) => {
+              e.preventDefault();
+              handleViewChange("messages");
+            }}
+          >
+            <Mail size={18} className="text-red-500 mr-3" />
+            <span className="text-gray-700">Messages</span>
+            {unreadMessagesCount > 0 ? (
+              <span className="ml-auto px-2 py-0.5 text-xs font-bold bg-red-500 text-white rounded-full">
+                {unreadMessagesCount}
+              </span>
+            ) : (
+              <ChevronRight size={16} className="ml-auto text-gray-400" />
+            )}
           </a>
 
         </div>

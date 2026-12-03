@@ -2,6 +2,8 @@ import { React, useEffect, useState, useRef } from "react";
 import PostCard from "./PostCard";
 import PostModal from "./PostModal";
 import AdminAnnouncements from "./AdminAnnouncementsFetchedByUser";
+import AdminMessagesBanner from "./AdminMessagesBanner";
+import UserMessagesView from "./UserMessagesView";
 import ProfileSidebar from "../layout/ProfileSidebar";
 import Header from "../layout/Header";
 import {
@@ -24,6 +26,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ErrorBoundary } from "../shared";
 import { getTokenData } from "../../utils/helpers";
+import { toast } from "react-toastify";
 
 function MainLayout({ loading }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -79,6 +82,10 @@ function MainLayout({ loading }) {
   const [findPeopleLoading, setFindPeopleLoading] = useState(false);
   const [networkSearchQuery, setNetworkSearchQuery] = useState("");
   const [findPeopleSearchQuery, setFindPeopleSearchQuery] = useState("");
+
+  // User inbox messages (one-way from Admin / Super-Admin)
+  const [inboxMessages, setInboxMessages] = useState([]);
+  const [inboxLoading, setInboxLoading] = useState(false);
 
   const navigate = useNavigate();
   const feedStartRef = useRef(null);
@@ -249,13 +256,140 @@ function MainLayout({ loading }) {
     fetchAllPosts();
   }, []);
 
-  // Register user with socket on mount
+  const fetchInboxMessages = async () => {
+    try {
+      setInboxLoading(true);
+      const token = localStorage.getItem("authToken");
+      if (!token) return;
+      const res = await axios.get(`${import.meta.env.VITE_USER_API_URL}/user/messages`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.data?.status === 1) {
+        setInboxMessages(res.data.messages || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch user messages:", err);
+    } finally {
+      setInboxLoading(false);
+    }
+  };
+
+  // Register user with socket on mount (and reconnect) and fetch inbox messages
   useEffect(() => {
     const tokenData = getTokenData();
-    if (tokenData?.id) {
-      socket.emit("register", tokenData.id);
-    }
+    const registerRoom = () => {
+      if (tokenData?.id) {
+        socket.emit("register", tokenData.id);
+      }
+    };
+    registerRoom();
+    socket.on("connect", registerRoom);
+
+    fetchInboxMessages();
+
+    const handleNewAdminMessage = (msg) => {
+      setInboxMessages((prev) => {
+        if (prev.some((m) => m._id === msg._id)) return prev;
+        return [msg, ...prev];
+      });
+    };
+
+    const handleNewBatchMessageReply = ({ messageId, recipientEntryId, reply }) => {
+      if (!reply) return;
+      setInboxMessages((prev) =>
+        prev.map((m) => {
+          if (m.messageId !== messageId && m._id !== recipientEntryId) return m;
+          const existing = m.replies || [];
+          if (existing.some((r) => r._id === reply._id)) return m;
+          return {
+            ...m,
+            isRead: reply.senderType === "user" ? m.isRead : false,
+            replies: [...existing, reply],
+          };
+        })
+      );
+    };
+
+    socket.on("newAdminMessage", handleNewAdminMessage);
+    socket.on("newBatchMessageReply", handleNewBatchMessageReply);
+    return () => {
+      socket.off("connect", registerRoom);
+      socket.off("newAdminMessage", handleNewAdminMessage);
+      socket.off("newBatchMessageReply", handleNewBatchMessageReply);
+    };
   }, [socket]);
+
+  // Always refresh inbox messages when user opens the Messages view
+  useEffect(() => {
+    if (currentView === "messages") {
+      fetchInboxMessages();
+    }
+  }, [currentView]);
+
+  const handleSendReply = async (recipientEntryId, replyBody) => {
+    try {
+      const token = localStorage.getItem("authToken");
+      const res = await axios.post(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/${recipientEntryId}/reply`,
+        { body: replyBody },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.data?.status === 1 && res.data.reply) {
+        const reply = res.data.reply;
+        setInboxMessages((prev) =>
+          prev.map((m) => {
+            if (m._id !== recipientEntryId) return m;
+            const existing = m.replies || [];
+            if (existing.some((r) => r._id === reply._id)) return m;
+            return { ...m, replies: [...existing, reply] };
+          })
+        );
+        return true;
+      }
+      toast.error(res.data?.msg || "Failed to send reply");
+      return false;
+    } catch (err) {
+      console.error("Failed to send reply:", err);
+      toast.error(err.response?.data?.msg || "Failed to send reply");
+      return false;
+    }
+  };
+
+  const handleMarkMessageRead = async (recipientEntryId) => {
+    try {
+      const token = localStorage.getItem("authToken");
+      await axios.put(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/${recipientEntryId}/read`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setInboxMessages((prev) =>
+        prev.map((m) =>
+          m._id === recipientEntryId ? { ...m, isRead: true, readAt: new Date().toISOString() } : m
+        )
+      );
+      window.dispatchEvent(new Event("adminMessagesUpdated"));
+    } catch (err) {
+      console.error("Failed to mark message read:", err);
+    }
+  };
+
+  const handleMarkAllMessagesRead = async () => {
+    try {
+      const token = localStorage.getItem("authToken");
+      await axios.put(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/read-all`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setInboxMessages((prev) =>
+        prev.map((m) => ({ ...m, isRead: true, readAt: m.readAt || new Date().toISOString() }))
+      );
+      window.dispatchEvent(new Event("adminMessagesUpdated"));
+    } catch (err) {
+      console.error("Failed to mark all messages read:", err);
+    }
+  };
 
   // ✅ WebSocket listener for new posts
   useEffect(() => {
@@ -872,6 +1006,12 @@ function MainLayout({ loading }) {
     <div className="space-y-5 scroll-mt-28" ref={feedStartRef}>
       {/* Admin Announcements */}
       <AdminAnnouncements />
+
+      {/* Direct / Batch Messages from Administration */}
+      <AdminMessagesBanner
+        messages={inboxMessages}
+        onOpenMessages={() => changeView("messages")}
+      />
 
       {/* Create Post Card */}
       <div
@@ -1522,6 +1662,17 @@ function MainLayout({ loading }) {
         return <NetworkView />;
       case "find-people":
         return <FindPeopleView />;
+      case "messages":
+        return (
+          <UserMessagesView
+            messages={inboxMessages}
+            loading={inboxLoading}
+            onMarkRead={handleMarkMessageRead}
+            onMarkAllRead={handleMarkAllMessagesRead}
+            onRefresh={fetchInboxMessages}
+            onSendReply={handleSendReply}
+          />
+        );
       default:
         return <FeedView />;
     }
@@ -1553,6 +1704,7 @@ function MainLayout({ loading }) {
                   setShowFollowingPopup={setShowFollowingPopup}
                   onViewChange={changeView}
                   currentView={currentView}
+                  unreadMessagesCount={inboxMessages.filter((m) => !m.isRead).length}
                 />
               </div>
             </div>

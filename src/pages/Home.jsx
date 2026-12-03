@@ -27,6 +27,7 @@ function Home() {
       "/get-jobs": "jobs",
       "/find-people": "find-people",
       "/network": "network",
+      "/messages": "messages",
     };
     
     const currentView = searchParams.get("view");

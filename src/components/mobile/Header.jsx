@@ -13,9 +13,11 @@ import {
   Trash2,
   Edit2,
   Activity,
+  Mail,
 } from "lucide-react";
 import { io } from "socket.io-client";
 import { toast } from "react-toastify";
+import { getTokenData } from "../../utils/helpers";
 
 function MobileHeader({ following, followers, onUserClick, onPostClick, followingLoading = false, followersLoading = false }) {
   const navigate = useNavigate();
@@ -71,7 +73,10 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
 
     fetchNotifications();
 
-
+    const tokenData = getTokenData();
+    if (tokenData?.id) {
+      socket.emit("register", tokenData.id);
+    }
 
     socket.on("newNotification", (notification) => {
       setNotifications((prev) => [notification, ...prev]);
@@ -477,6 +482,14 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
                     <span className="text-gray-800">My Posts</span>
                   </Link>
                   <Link
+                    to="/home?view=messages"
+                    onClick={() => setShowMenu(false)}
+                    className="flex items-center w-full py-3 px-4 rounded-lg hover:bg-gray-100 transition-colors"
+                  >
+                    <Mail size={20} className="text-gray-600 mr-3" />
+                    <span className="text-gray-800">Messages</span>
+                  </Link>
+                  <Link
                     to="/home?view=activities"
                     onClick={() => setShowMenu(false)}
                     className="flex items-center w-full py-3 px-4 rounded-lg hover:bg-gray-100 transition-colors"
@@ -525,10 +538,15 @@ function MobileHeader({ following, followers, onUserClick, onPostClick, followin
                         key={notification._id}
                         className={`px-4 py-3 hover:bg-gray-50 ${!notification.isRead ? "bg-red-50" : ""
                           }`}
-                        onClick={() =>
-                          !notification.isRead &&
-                          handleMarkAsRead(notification._id)
-                        }
+                        onClick={() => {
+                          if (!notification.isRead) {
+                            handleMarkAsRead(notification._id);
+                          }
+                          if (notification.type === "admin-message") {
+                            setShowNotifications(false);
+                            navigate("/home?view=messages");
+                          }
+                        }}
                       >
                         <div className="flex items-start">
                           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-500 to-red-400 flex items-center justify-center text-white mr-3 flex-shrink-0">

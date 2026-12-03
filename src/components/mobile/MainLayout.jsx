@@ -4,6 +4,8 @@ import PostCard from "./PostCard";
 import PostModal from "../Home/PostModal";
 import MobileHeader from "./Header";
 import MobileAdminAnnouncements from "./AdminAnnouncements";
+import AdminMessagesBanner from "../Home/AdminMessagesBanner";
+import UserMessagesView from "../Home/UserMessagesView";
 import {
   Users,
   Bookmark,
@@ -14,9 +16,12 @@ import {
   Home as HomeIcon,
   X,
   UserCheck,
+  Mail,
 } from "lucide-react";
 import axios from "../../apis/axios";
 import { io } from "socket.io-client";
+import { getTokenData } from "../../utils/helpers";
+import { toast } from "react-toastify";
 
 function MobileMainLayout({ loading }) {
   const navigate = useNavigate();
@@ -70,6 +75,10 @@ function MobileMainLayout({ loading }) {
   // New post editing state
   const [editingPostId, setEditingPostId] = useState(null);
   const [editContent, setEditContent] = useState("");
+
+  // User inbox messages
+  const [inboxMessages, setInboxMessages] = useState([]);
+  const [inboxLoading, setInboxLoading] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -289,17 +298,144 @@ function MobileMainLayout({ loading }) {
     }
   }, [activeTab]);
 
-  // ✅ WebSocket listener for new posts
+  const fetchInboxMessages = async () => {
+    try {
+      setInboxLoading(true);
+      const token = localStorage.getItem("authToken");
+      if (!token) return;
+      const res = await axios.get(`${import.meta.env.VITE_USER_API_URL}/user/messages`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.data?.status === 1) {
+        setInboxMessages(res.data.messages || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch user messages:", err);
+    } finally {
+      setInboxLoading(false);
+    }
+  };
+
+  // ✅ WebSocket listener for new posts and admin messages
   useEffect(() => {
+    const tokenData = getTokenData();
+    const registerRoom = () => {
+      if (tokenData?.id) {
+        socket.emit("register", tokenData.id);
+      }
+    };
+    registerRoom();
+    socket.on("connect", registerRoom);
+
+    fetchInboxMessages();
+
     socket.on("newPost", (post) => {
       setPosts((prevPosts) => [post, ...prevPosts]); // Add new post at top
     });
 
+    const handleNewAdminMessage = (msg) => {
+      setInboxMessages((prev) => {
+        if (prev.some((m) => m._id === msg._id)) return prev;
+        return [msg, ...prev];
+      });
+    };
+
+    const handleNewBatchMessageReply = ({ messageId, recipientEntryId, reply }) => {
+      if (!reply) return;
+      setInboxMessages((prev) =>
+        prev.map((m) => {
+          if (m.messageId !== messageId && m._id !== recipientEntryId) return m;
+          const existing = m.replies || [];
+          if (existing.some((r) => r._id === reply._id)) return m;
+          return {
+            ...m,
+            isRead: reply.senderType === "user" ? m.isRead : false,
+            replies: [...existing, reply],
+          };
+        })
+      );
+    };
+
+    socket.on("newAdminMessage", handleNewAdminMessage);
+    socket.on("newBatchMessageReply", handleNewBatchMessageReply);
+
     // Clean up
     return () => {
+      socket.off("connect", registerRoom);
       socket.off("newPost");
+      socket.off("newAdminMessage", handleNewAdminMessage);
+      socket.off("newBatchMessageReply", handleNewBatchMessageReply);
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "messages") {
+      fetchInboxMessages();
+    }
+  }, [activeTab]);
+
+  const handleSendReply = async (recipientEntryId, replyBody) => {
+    try {
+      const token = localStorage.getItem("authToken");
+      const res = await axios.post(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/${recipientEntryId}/reply`,
+        { body: replyBody },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.data?.status === 1 && res.data.reply) {
+        const reply = res.data.reply;
+        setInboxMessages((prev) =>
+          prev.map((m) => {
+            if (m._id !== recipientEntryId) return m;
+            const existing = m.replies || [];
+            if (existing.some((r) => r._id === reply._id)) return m;
+            return { ...m, replies: [...existing, reply] };
+          })
+        );
+        return true;
+      }
+      toast.error(res.data?.msg || "Failed to send reply");
+      return false;
+    } catch (err) {
+      console.error("Failed to send reply:", err);
+      toast.error(err.response?.data?.msg || "Failed to send reply");
+      return false;
+    }
+  };
+
+  const handleMarkMessageRead = async (recipientEntryId) => {
+    try {
+      const token = localStorage.getItem("authToken");
+      await axios.put(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/${recipientEntryId}/read`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setInboxMessages((prev) =>
+        prev.map((m) =>
+          m._id === recipientEntryId ? { ...m, isRead: true, readAt: new Date().toISOString() } : m
+        )
+      );
+    } catch (err) {
+      console.error("Failed to mark message read:", err);
+    }
+  };
+
+  const handleMarkAllMessagesRead = async () => {
+    try {
+      const token = localStorage.getItem("authToken");
+      await axios.put(
+        `${import.meta.env.VITE_USER_API_URL}/user/messages/read-all`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setInboxMessages((prev) =>
+        prev.map((m) => ({ ...m, isRead: true, readAt: m.readAt || new Date().toISOString() }))
+      );
+    } catch (err) {
+      console.error("Failed to mark all messages read:", err);
+    }
+  };
 
   // Add event listener for post save/unsave
   useEffect(() => {
@@ -486,6 +622,12 @@ function MobileMainLayout({ loading }) {
             <div className="space-y-4">
               {/* Admin Announcements */}
               <MobileAdminAnnouncements />
+
+              {/* Direct / Batch Messages from Administration */}
+              <AdminMessagesBanner
+                messages={inboxMessages}
+                onOpenMessages={() => setActiveTab("messages")}
+              />
 
               {/* Quick Access Buttons */}
               <div className="grid grid-cols-2 gap-3">
@@ -735,6 +877,17 @@ function MobileMainLayout({ loading }) {
             </div>
           )}
 
+          {activeTab === "messages" && (
+            <UserMessagesView
+              messages={inboxMessages}
+              loading={inboxLoading}
+              onMarkRead={handleMarkMessageRead}
+              onMarkAllRead={handleMarkAllMessagesRead}
+              onRefresh={fetchInboxMessages}
+              onSendReply={handleSendReply}
+            />
+          )}
+
           {activeTab === "bookmarks" && (
             <div className="bg-white rounded-xl shadow-sm p-4">
               <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
@@ -931,10 +1084,10 @@ function MobileMainLayout({ loading }) {
         </div>
 
         {/* Mobile Navigation */}
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white border-t flex justify-between items-center px-6 z-20">
+        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white border-t flex justify-between items-center px-4 z-20">
           <button
             onClick={() => setActiveTab("feed")}
-            className={`flex flex-col items-center justify-center w-1/3 h-full ${activeTab === "feed" ? "text-red-500" : "text-gray-500"
+            className={`flex flex-col items-center justify-center w-1/4 h-full ${activeTab === "feed" ? "text-red-500" : "text-gray-500"
               }`}
           >
             <HomeIcon size={20} />
@@ -942,15 +1095,26 @@ function MobileMainLayout({ loading }) {
           </button>
           <button
             onClick={() => setActiveTab("network")}
-            className={`flex flex-col items-center justify-center w-1/3 h-full ${activeTab === "network" ? "text-red-500" : "text-gray-500"
+            className={`flex flex-col items-center justify-center w-1/4 h-full ${activeTab === "network" ? "text-red-500" : "text-gray-500"
               }`}
           >
             <Users size={20} />
             <span className="text-xs mt-1">Network</span>
           </button>
           <button
+            onClick={() => setActiveTab("messages")}
+            className={`relative flex flex-col items-center justify-center w-1/4 h-full ${activeTab === "messages" ? "text-red-500" : "text-gray-500"
+              }`}
+          >
+            <Mail size={20} />
+            {inboxMessages.some((m) => !m.isRead) && (
+              <span className="absolute top-2 right-5 w-2 h-2 rounded-full bg-red-500" />
+            )}
+            <span className="text-xs mt-1">Messages</span>
+          </button>
+          <button
             onClick={() => setActiveTab("bookmarks")}
-            className={`flex flex-col items-center justify-center w-1/3 h-full ${activeTab === "bookmarks" ? "text-red-500" : "text-gray-500"
+            className={`flex flex-col items-center justify-center w-1/4 h-full ${activeTab === "bookmarks" ? "text-red-500" : "text-gray-500"
               }`}
           >
             <Bookmark size={20} />
