@@ -7,10 +7,19 @@ import { jwtDecode } from "jwt-decode";
 
 import { toast } from "react-toastify";
 import { LoadingScreen } from "../shared";
+import { useSystemControls } from "../../context/SystemControlsContext";
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { controls } = useSystemControls();
+  const loginBlockedReason = controls.server_lockdown
+    ? "Emergency lockdown is active. User sign in is temporarily unavailable."
+    : !controls.user_portal_enabled
+    ? "User Portal is temporarily disabled by the Super Admin."
+    : !controls.user_login_enabled
+    ? "User login has been temporarily disabled by the Super Admin."
+    : "";
   const [loading, setLoading] = useState(false);
 
   // Sign in form state
@@ -46,6 +55,10 @@ function Login() {
 
   const handleEmailLogin = async (e) => {
     e.preventDefault();
+    if (loginBlockedReason) {
+      toast.error(loginBlockedReason);
+      return;
+    }
     setLoading(true);
     try {
       const res = await axios.post(
@@ -132,6 +145,11 @@ function Login() {
                 animate="animate"
                 transition={{ duration: 0.4, ease: "easeInOut" }}
               >
+                {loginBlockedReason && (
+                  <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                    {loginBlockedReason}
+                  </div>
+                )}
                 <form onSubmit={handleEmailLogin} className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
@@ -170,7 +188,8 @@ function Login() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full mt-6 px-4 py-3 rounded-lg bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-xl cursor-pointer"
+                    disabled={loading || Boolean(loginBlockedReason)}
+                    className={`w-full mt-6 px-4 py-3 rounded-lg bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-lg hover:shadow-xl ${loading || loginBlockedReason ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                   >
                     Sign In
                   </button>

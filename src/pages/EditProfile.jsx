@@ -18,9 +18,11 @@ import {
 } from "lucide-react";
 import Header from "../components/layout/Header";
 import MobileHeader from "../components/mobile/Header";
+import { useSystemControls } from "../context/SystemControlsContext";
 
 function EditProfile() {
   const navigate = useNavigate();
+  const { controls } = useSystemControls();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -386,6 +388,10 @@ function EditProfile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!controls.user_profile_updates_enabled) {
+      setError("Profile editing has been temporarily disabled by the Super Admin.");
+      return;
+    }
     setSaving(true);
     setError(null);
 

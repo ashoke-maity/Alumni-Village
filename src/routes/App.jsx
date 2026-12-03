@@ -16,21 +16,70 @@ import Onboarding from '../components/others/Onboarding';
 import About from '../pages/About';
 import Terms from '../pages/Terms';
 import Contact from '../pages/Contact';
+import { SystemControlsProvider, useSystemControls } from '../context/SystemControlsContext';
+import { ShieldAlert, Ban } from 'lucide-react';
 
-
-function App() {
+function PortalNoticeScreen({ icon, title, message }) {
   return (
-    <Router>
-      <AppContent />
-    </Router>
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+      <div className="max-w-md w-full bg-white rounded-2xl border border-red-200 shadow-lg p-8 text-center space-y-4">
+        <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+          {icon}
+        </div>
+        <h1 className="text-xl font-bold text-gray-900">{title}</h1>
+        <p className="text-sm text-gray-600 leading-relaxed">{message}</p>
+      </div>
+    </div>
   );
 }
 
-// Separate component to use router hooks
-// The client folder is now dedicated solely to User operations.
+function App() {
+  return (
+    <SystemControlsProvider>
+      <Router>
+        <AppContent />
+      </Router>
+    </SystemControlsProvider>
+  );
+}
+
 function AppContent() {
-  // Using the current location from React Router
   const location = useLocation();
+  const { controls } = useSystemControls();
+
+  if (controls.server_lockdown) {
+    return (
+      <>
+        <ToastContainer position="top-right" autoClose={3000} theme="light" />
+        <PortalNoticeScreen
+          icon={<ShieldAlert size={28} />}
+          title="Emergency Lockdown Active"
+          message="All portal access is temporarily suspended by the Super Admin. Service will resume automatically once unlocked."
+        />
+      </>
+    );
+  }
+
+  if (!controls.user_portal_enabled) {
+    return (
+      <>
+        <ToastContainer position="top-right" autoClose={3000} theme="light" />
+        <PortalNoticeScreen
+          icon={<Ban size={28} />}
+          title="User Portal Temporarily Unavailable"
+          message="The User Portal has been temporarily disabled by the Super Admin. Please check back shortly."
+        />
+      </>
+    );
+  }
+
+  const registrationBlocked = !controls.user_registration_enabled ? (
+    <PortalNoticeScreen
+      icon={<Ban size={28} />}
+      title="New Registrations Paused"
+      message="New user registrations and onboarding are temporarily disabled by the Super Admin."
+    />
+  ) : null;
 
   return (
     <>
@@ -50,22 +99,20 @@ function AppContent() {
       <Routes>
         {/* User Routes */}
         <Route path="/" element={<Login />} />
-        <Route path="/register" element={<Onboarding />} />
+        <Route path="/register" element={registrationBlocked || <Onboarding />} />
         <Route path="/login" element={<Login />} />
         <Route path="/home" element={<Home />} />
 
         <Route path="/profile-setup" element={<ProfileSetup />} />
-        <Route path="/accept-invite" element={<AcceptInvite />} />
-        
+        <Route path="/accept-invite" element={registrationBlocked || <AcceptInvite />} />
+
         {/* Redirect header navigation routes to unified layout with view params */}
         <Route path="/find-people" element={<Home />} />
         <Route path="/network" element={<Home />} />
         <Route path="/user-profile/:userId" element={<UserProfile />} />
-        {/* Fallback for profile/:userId to work significantly effectively as a redirect/alias */}
         <Route path="/profile/:userId" element={<UserProfile />} />
         <Route path="/profile" element={<ViewProfile />} />
         <Route path="/profile/edit" element={<EditProfile />} />
-        {/* Redirect old routes to unified layout with view params */}
         <Route path="/saved-posts" element={<Home />} />
         <Route path="/get-events" element={<Home />} />
         <Route path="/get-jobs" element={<Home />} />

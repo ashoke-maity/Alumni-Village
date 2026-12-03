@@ -4,7 +4,9 @@ import { formatDistanceToNow } from "date-fns";
 import socket from "../../socket/socket";
 import axios from "../../apis/axios";
 import ReactMarkdown from "react-markdown";
+import { toast } from "react-toastify";
 import { getTokenData } from "../../utils/helpers";
+import { useSystemControls } from "../../context/SystemControlsContext";
 import {
   Calendar,
   Briefcase,
@@ -24,6 +26,7 @@ import {
 
 function PostCard({ post, job, hideInteractions, onUnsave }) {
   const navigate = useNavigate();
+  const { controls } = useSystemControls();
   const isJobLike = (obj) => obj && typeof obj === 'object' && obj.jobTitle && obj.jobType && obj.location;
   const resolvedJob = job || (isJobLike(post) ? post : null);
   const data = resolvedJob || post;
@@ -258,6 +261,10 @@ function PostCard({ post, job, hideInteractions, onUnsave }) {
 
   // Add this after handleToggleComments and before the useEffect
   const handlePostComment = async () => {
+    if (!controls.user_comments_enabled) {
+      toast.error("Comments and replies have been temporarily disabled by the Super Admin.");
+      return;
+    }
     if (!newComment.trim()) return;
 
     try {

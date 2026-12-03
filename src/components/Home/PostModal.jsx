@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import axios from "../../apis/axios";
+import { useSystemControls } from "../../context/SystemControlsContext";
 import {
   Calendar,
   Briefcase,
@@ -24,6 +25,7 @@ function PostModal({
   onPostCreate,
   postType: initialPostType,
 }) {
+  const { controls } = useSystemControls();
   const [selectedFile, setSelectedFile] = useState(null);
 
   const [content, setContent] = useState("");
@@ -84,6 +86,18 @@ function PostModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!controls.user_posting_enabled) {
+      setError("Creating posts has been temporarily disabled by the Super Admin.");
+      toast.error("Creating posts has been temporarily disabled by the Super Admin.");
+      return;
+    }
+
+    if (postType === "donation" && !controls.admin_donations_enabled) {
+      setError("Donations have been temporarily disabled by the Super Admin.");
+      toast.error("Donations have been temporarily disabled by the Super Admin.");
+      return;
+    }
 
     // Validate based on post type
     if (postType === "regular" && !content.trim()) {
@@ -162,7 +176,8 @@ function PostModal({
       resetForm();
       onClose();
     } catch (err) {
-      setError("Failed to create post. Please try again.");
+      const serverMsg = err.response?.data?.msg || err.response?.data?.message;
+      setError(serverMsg || "Failed to create post. Please try again.");
       console.error("Failed to create post:", err);
     } finally {
       setLoading(false);
