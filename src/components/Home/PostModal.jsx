@@ -93,12 +93,6 @@ function PostModal({
       return;
     }
 
-    if (postType === "donation" && !controls.admin_donations_enabled) {
-      setError("Donations have been temporarily disabled by the Super Admin.");
-      toast.error("Donations have been temporarily disabled by the Super Admin.");
-      return;
-    }
-
     // Validate based on post type
     if (postType === "regular" && !content.trim()) {
       setError("Please enter some content.");

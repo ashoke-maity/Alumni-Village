@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "../apis/axios";
 import Header from "../components/layout/Header";
-import { UserPlus, UserCheck, Mail, Phone, Briefcase, GraduationCap, MapPin, CalendarDays, LinkIcon, BookOpen, Grid, List, Info, X, Users } from "lucide-react";
+import { UserPlus, UserCheck, Mail, Phone, Briefcase, GraduationCap, MapPin, CalendarDays, LinkIcon, BookOpen, Grid, List, Info, X, Users, Lock, MessageSquare } from "lucide-react";
 import PostCard from "../components/Home/PostCard";
 import MobilePostCard from "../components/mobile/PostCard";
 
@@ -14,10 +14,12 @@ function UserProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [hasPendingRequest, setHasPendingRequest] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [sendingRequest, setSendingRequest] = useState(false);
   const [userPosts, setUserPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [postsLocked, setPostsLocked] = useState(false);
   const [postsError, setPostsError] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [activeTab, setActiveTab] = useState("posts");
@@ -66,8 +68,9 @@ function UserProfile() {
 
         setProfileData(profileResponse.data.user);
         setCurrentUserData(currentUserResponse.data.user);
-        setIsFollowing(connectionStatusResponse.data.isFollowing);
-        setIsConnected(connectionStatusResponse.data.isConnected);
+        setIsFollowing(Boolean(connectionStatusResponse.data.isFollowing));
+        setHasPendingRequest(Boolean(connectionStatusResponse.data.hasPendingRequest));
+        setIsConnected(Boolean(connectionStatusResponse.data.isConnected));
         setLoading(false);
       } catch (err) {
         console.error("Error fetching profile data:", err);
@@ -76,10 +79,11 @@ function UserProfile() {
       }
     };
 
-    // Fetch user's public posts
+    // Fetch user's posts (only unlocked when connected or own profile)
     const fetchUserPosts = async () => {
       setPostsLoading(true);
       setPostsError(null);
+      setPostsLocked(false);
       try {
         const token = localStorage.getItem("authToken");
         const response = await axios.get(
@@ -90,9 +94,14 @@ function UserProfile() {
             },
           }
         );
-        setUserPosts(response.data);
+        setUserPosts(Array.isArray(response.data) ? response.data : []);
       } catch (err) {
-        setPostsError("Failed to load posts.");
+        if (err?.response?.status === 403 && err?.response?.data?.locked) {
+          setPostsLocked(true);
+          setUserPosts([]);
+        } else {
+          setPostsError("Failed to load posts.");
+        }
       } finally {
         setPostsLoading(false);
       }
@@ -123,7 +132,7 @@ function UserProfile() {
       );
 
       if (response.data.status === 1) {
-        setIsFollowing(true);
+        setHasPendingRequest(true);
       }
       setSendingRequest(false);
     } catch (error) {
@@ -440,76 +449,85 @@ function UserProfile() {
                     </div>
                   </div>
 
-                  {/* Connect Button - Moved below Bio */}
-                  <div>
-                    {isConnected ? (
+                  {/* Connect & Message Buttons */}
+                  {!isOwnProfile && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {isConnected ? (
+                        <button
+                          disabled
+                          className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-red-600 bg-red-50 rounded-md border border-red-200 font-medium"
+                        >
+                          <UserCheck size={18} className="mr-2" />
+                          Connected
+                        </button>
+                      ) : hasPendingRequest ? (
+                        <button
+                          disabled
+                          className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-gray-600 bg-gray-100 rounded-md font-medium"
+                        >
+                          Requested
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleConnect}
+                          disabled={sendingRequest}
+                          className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-white bg-red-500 hover:bg-red-600 rounded-md transition-colors font-medium shadow-sm cursor-pointer"
+                        >
+                          {sendingRequest ? (
+                            <span className="flex items-center">
+                              <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
+                              Connecting...
+                            </span>
+                          ) : (
+                            <>
+                              <UserPlus size={18} className="mr-2" />
+                              Connect
+                            </>
+                          )}
+                        </button>
+                      )}
+
                       <button
-                        disabled
-                        className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-red-600 bg-red-50 rounded-md border border-red-200 font-medium"
+                        type="button"
+                        onClick={() => navigate(`/home?view=messages&chat=${userId}`)}
+                        className="w-full md:w-auto px-5 py-2 flex items-center justify-center text-gray-700 bg-white hover:bg-gray-50 border border-gray-300 rounded-md transition-colors font-medium shadow-sm cursor-pointer"
                       >
-                        <UserCheck size={18} className="mr-2" />
-                        Connected
+                        <MessageSquare size={17} className="mr-2 text-red-500" />
+                        Message
                       </button>
-                    ) : isFollowing ? (
-                      <button
-                        disabled
-                        className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-gray-600 bg-gray-100 rounded-md font-medium"
-                      >
-                        Requested
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleConnect}
-                        disabled={sendingRequest}
-                        className="w-full md:w-auto px-6 py-2 flex items-center justify-center text-white bg-red-500 hover:bg-red-600 rounded-md transition-colors font-medium shadow-sm"
-                      >
-                        {sendingRequest ? (
-                          <span className="flex items-center">
-                            <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
-                            Connecting...
-                          </span>
-                        ) : (
-                          <>
-                            <UserPlus size={18} className="mr-2" />
-                            Connect
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
 
-          {/* Tabs Navigation - Only for own profile */}
-          {isOwnProfile && (
-            <div className="border-t border-gray-200">
-              <div className="flex justify-center">
-                <button
-                  onClick={() => setActiveTab("posts")}
-                  className={`flex items-center space-x-2 px-6 py-4 text-sm font-medium border-t-2 transition-colors ${activeTab === "posts"
-                    ? "border-gray-900 text-gray-900"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                    }`}
-                >
-                  <Grid size={18} />
-                  <span>Posts</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab("info")}
-                  className={`flex items-center space-x-2 px-6 py-4 text-sm font-medium border-t-2 transition-colors ${activeTab === "info"
-                    ? "border-gray-900 text-gray-900"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                    }`}
-                >
-                  <Info size={18} />
-                  <span>Info</span>
-                </button>
-              </div>
+          {/* Tabs Navigation */}
+          <div className="border-t border-gray-200">
+            <div className="flex justify-center">
+              <button
+                onClick={() => setActiveTab("posts")}
+                className={`flex items-center space-x-2 px-6 py-4 text-sm font-medium border-t-2 transition-colors cursor-pointer ${activeTab === "posts"
+                  ? "border-gray-900 text-gray-900"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  }`}
+              >
+                <Grid size={18} />
+                <span>Posts</span>
+              </button>
+              <button
+                onClick={() => setActiveTab("info")}
+                className={`flex items-center space-x-2 px-6 py-4 text-sm font-medium border-t-2 transition-colors cursor-pointer ${activeTab === "info"
+                  ? "border-gray-900 text-gray-900"
+                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  }`}
+              >
+                <Info size={18} />
+                <span>Info</span>
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Tab Content */}
           <div className="max-w-5xl mx-auto px-4 pb-8">
@@ -518,6 +536,30 @@ function UserProfile() {
                 {postsLoading ? (
                   <div className="flex justify-center items-center py-12">
                     <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-red-500"></div>
+                  </div>
+                ) : postsLocked && !isOwnProfile ? (
+                  <div className="text-center py-12">
+                    <div className="border-2 border-dashed border-gray-200 bg-white rounded-2xl p-10 max-w-md mx-auto space-y-3">
+                      <div className="w-12 h-12 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto">
+                        <Lock size={22} />
+                      </div>
+                      <h3 className="text-base font-bold text-gray-900">
+                        Posts are hidden until connected
+                      </h3>
+                      <p className="text-xs text-gray-500 leading-relaxed">
+                        You can view {profileData.FirstName}&rsquo;s profile info right away, but you need an accepted connection to view their posts.
+                      </p>
+                      {!hasPendingRequest && !isConnected && (
+                        <button
+                          type="button"
+                          onClick={handleConnect}
+                          disabled={sendingRequest}
+                          className="mt-2 inline-flex items-center px-5 py-2 rounded-lg text-xs font-semibold text-white bg-red-500 hover:bg-red-600 cursor-pointer"
+                        >
+                          <UserPlus size={14} className="mr-1.5" /> Connect with {profileData.FirstName}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : userPosts.length === 0 ? (
                   <div className="text-center py-12">

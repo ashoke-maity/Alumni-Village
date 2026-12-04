@@ -433,11 +433,19 @@ function FindPeople() {
                             ) : (
                               <button
                                 onClick={() => handleFollow(user._id)}
-                                className="w-full px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-md transition-colors duration-300"
+                                className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-md transition-colors duration-300"
                               >
                                 Connect
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/home?view=messages&chat=${user._id}`)}
+                              className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors duration-300 cursor-pointer"
+                              title="Send Message"
+                            >
+                              Message
+                            </button>
                             {actionError[user._id] && <div className="text-xs text-red-500 mt-1">{actionError[user._id]}</div>}
                           </div>
                         </div>

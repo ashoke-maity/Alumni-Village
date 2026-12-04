@@ -45,7 +45,24 @@ function App() {
 
 function AppContent() {
   const location = useLocation();
-  const { controls } = useSystemControls();
+  const { controls, banState } = useSystemControls();
+
+  if (banState?.isBanned) {
+    return (
+      <>
+        <ToastContainer position="top-right" autoClose={3000} theme="light" />
+        <PortalNoticeScreen
+          icon={<Ban size={28} />}
+          title="Account Suspended / Banned"
+          message={
+            banState.reason
+              ? `Your account has been banned. Reason: ${banState.reason}`
+              : "Your account has been suspended by administration."
+          }
+        />
+      </>
+    );
+  }
 
   if (controls.server_lockdown) {
     return (
@@ -53,7 +70,7 @@ function AppContent() {
         <ToastContainer position="top-right" autoClose={3000} theme="light" />
         <PortalNoticeScreen
           icon={<ShieldAlert size={28} />}
-          title="Emergency Lockdown Active"
+          title="Portal Temporarily Out of Service"
           message="All portal access is temporarily suspended by the Super Admin. Service will resume automatically once unlocked."
         />
       </>
@@ -66,7 +83,7 @@ function AppContent() {
         <ToastContainer position="top-right" autoClose={3000} theme="light" />
         <PortalNoticeScreen
           icon={<Ban size={28} />}
-          title="User Portal Temporarily Unavailable"
+          title="User Portal Temporarily Out of Service"
           message="The User Portal has been temporarily disabled by the Super Admin. Please check back shortly."
         />
       </>

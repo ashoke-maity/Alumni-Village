@@ -19,4 +19,20 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const data = error?.response?.data;
+    if (
+      data?.code === 'SERVER_LOCKDOWN' ||
+      data?.code === 'PORTAL_DISABLED' ||
+      data?.code === 'CONTROL_DISABLED' ||
+      data?.code === 'ACCOUNT_BANNED'
+    ) {
+      window.dispatchEvent(new CustomEvent('systemControlSyncFromHttp', { detail: data }));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default axiosInstance;

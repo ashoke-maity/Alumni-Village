@@ -52,11 +52,6 @@ function MyPosts() {
     location: "",
     summary: "",
   });
-  const [editDonation, setEditDonation] = useState({
-    donationTitle: "",
-    goal: "",
-    purpose: "",
-  });
 
   useEffect(() => {
     fetchUserProfile();
@@ -322,8 +317,6 @@ function MyPosts() {
     else setEditJob({ jobTitle: "", companyName: "", location: "", jobType: "", salary: "", requirements: "", deadline: "" });
     if (post.postType === "event" && post.eventDetails) setEditEvent({ ...post.eventDetails });
     else setEditEvent({ eventName: "", eventDate: "", location: "", summary: "" });
-    if (post.postType === "donation" && post.donationDetails) setEditDonation({ ...post.donationDetails });
-    else setEditDonation({ donationTitle: "", goal: "", purpose: "" });
     toast.info("Editing mode activated");
   };
 
@@ -337,7 +330,6 @@ function MyPosts() {
           content: editContent,
           jobDetails: editJob,
           eventDetails: editEvent,
-          donationDetails: editDonation,
         },
         {
           headers: {
@@ -470,14 +462,6 @@ function MyPosts() {
                         <input className="border rounded p-2" type="date" placeholder="Event Date" value={editEvent.eventDate ? editEvent.eventDate.split('T')[0] : ''} onChange={e => setEditEvent(ev => ({...ev, eventDate: e.target.value}))} />
                         <input className="border rounded p-2" placeholder="Location" value={editEvent.location || ''} onChange={e => setEditEvent(ev => ({...ev, location: e.target.value}))} />
                         <input className="border rounded p-2" placeholder="Summary" value={editEvent.summary || ''} onChange={e => setEditEvent(ev => ({...ev, summary: e.target.value}))} />
-                      </div>
-                    )}
-                    {/* Donation fields */}
-                    {(post.postType === "donation" && post.donationDetails) && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-                        <input className="border rounded p-2" placeholder="Donation Title" value={editDonation.donationTitle || ''} onChange={e => setEditDonation(d => ({...d, donationTitle: e.target.value}))} />
-                        <input className="border rounded p-2" placeholder="Goal" value={editDonation.goal || ''} onChange={e => setEditDonation(d => ({...d, goal: e.target.value}))} />
-                        <input className="border rounded p-2" placeholder="Purpose" value={editDonation.purpose || ''} onChange={e => setEditDonation(d => ({...d, purpose: e.target.value}))} />
                       </div>
                     )}
                     <div className="flex gap-3 mt-3">

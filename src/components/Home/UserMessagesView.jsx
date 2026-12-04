@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Mail,
   CheckCheck,
@@ -9,7 +10,9 @@ import {
   Inbox,
   Send,
   MessageSquare,
+  Users,
 } from "lucide-react";
+import DirectMessagesPanel from "./DirectMessagesPanel";
 
 function formatTimeAgo(dateStr) {
   if (!dateStr) return "";
@@ -43,12 +46,22 @@ function UserMessagesView({
   onRefresh,
   onSendReply,
 }) {
+  const [searchParams] = useSearchParams();
+  const chatPeerParam = searchParams.get("chat");
+  const [inboxMode, setInboxMode] = useState(chatPeerParam ? "direct" : "official"); // "official" | "direct"
+  const [directUnread, setDirectUnread] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
   const [filter, setFilter] = useState("all"); // "all" | "personal" | "unread"
   const [search, setSearch] = useState("");
   const [replyText, setReplyText] = useState("");
   const [replying, setReplying] = useState(false);
   const threadEndRef = useRef(null);
+
+  useEffect(() => {
+    if (chatPeerParam) {
+      setInboxMode("direct");
+    }
+  }, [chatPeerParam]);
 
   const unreadCount = messages.filter((m) => !m.isRead).length;
   const personalCount = messages.filter((m) => m.isPersonal).length;
@@ -126,8 +139,34 @@ function UserMessagesView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {onRefresh && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="bg-white/15 p-1 rounded-lg flex items-center gap-1 mr-1">
+            <button
+              type="button"
+              onClick={() => setInboxMode("official")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                inboxMode === "official"
+                  ? "bg-white text-red-600 shadow-sm"
+                  : "text-white hover:bg-white/10"
+              }`}
+            >
+              <ShieldCheck size={13} />
+              Official ({unreadCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setInboxMode("direct")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                inboxMode === "direct"
+                  ? "bg-white text-red-600 shadow-sm"
+                  : "text-white hover:bg-white/10"
+              }`}
+            >
+              <Users size={13} />
+              User Chats {directUnread > 0 ? `(${directUnread})` : ""}
+            </button>
+          </div>
+          {inboxMode === "official" && onRefresh && (
             <button
               onClick={onRefresh}
               title="Refresh messages"
@@ -137,7 +176,7 @@ function UserMessagesView({
               Refresh
             </button>
           )}
-          {unreadCount > 0 && onMarkAllRead && (
+          {inboxMode === "official" && unreadCount > 0 && onMarkAllRead && (
             <button
               onClick={onMarkAllRead}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shadow-sm"
@@ -149,6 +188,13 @@ function UserMessagesView({
         </div>
       </div>
 
+      {inboxMode === "direct" ? (
+        <DirectMessagesPanel
+          initialPeerId={chatPeerParam}
+          onUnreadChange={setDirectUnread}
+        />
+      ) : (
+        <>
       {/* Filters & Search */}
       <div className="p-3.5 border-b border-gray-100 bg-gray-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
@@ -396,6 +442,8 @@ function UserMessagesView({
             ) : null}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
